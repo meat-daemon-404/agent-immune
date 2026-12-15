@@ -45,6 +45,35 @@ export function buildDocSection(store, minHits, heading, projectScope) {
     const safeRows = store.exportable(minHits, projectScope).filter((row) => shareSanityCheck([row]).length === 0);
     return buildSectionFromRows(safeRows, heading);
 }
+// Refuse ambiguous markers before changing any part of a document.
+function validManagedMarkers(text, start, end) {
+    if (start < 0 || end <= start ||
+            text.indexOf(SECTION_START, start + SECTION_START.length) !== -1 ||
+            text.indexOf(SECTION_END, end + SECTION_END.length) !== -1) return false;
+
+    let fence;
+    let sawStart = false;
+    let sawEnd = false;
+    for (const line of text.replace(/^\uFEFF/, '').split(/\r?\n/)) {
+        const m = /^ {0,3}(\x60{3,}|~{3,})(.*)$/.exec(line);
+        const run = m?.[1];
+        const rest = m?.[2] ?? '';
+        if (fence !== undefined) {
+            if (run !== undefined && run[0] === fence[0] && run.length >= fence.length && rest.trim() === '') {
+                fence = undefined;
+            }
+            continue;
+        }
+        if (run !== undefined && (run[0] === '~' || !rest.includes('\x60'))) {
+            fence = run;
+            continue;
+        }
+        if (line.trimEnd() === SECTION_START) sawStart = true;
+        if (line.trimEnd() === SECTION_END) sawEnd = true;
+    }
+    return sawStart && sawEnd;
+}
+
 /** Create or replace the managed section in the target doc. */
 export function syncDoc(store, opts) {
     const file = opts.file;
@@ -58,6 +87,9 @@ export function syncDoc(store, opts) {
     const current = existed ? readFileSync(file, 'utf8') : '';
     const startIndex = current.indexOf(SECTION_START);
     const endIndex = current.indexOf(SECTION_END);
+    if ((startIndex >= 0 || endIndex >= 0) && !validManagedMarkers(current, startIndex, endIndex)) {
+        throw new Error('Cannot sync doc: incomplete or ambiguous immune:generated markers; file was not changed.');
+    }
     let next;
     let replaced = false;
     if (startIndex >= 0 && endIndex > startIndex) {
