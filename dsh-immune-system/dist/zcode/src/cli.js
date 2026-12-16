@@ -57,6 +57,8 @@ function main(argv) {
         return cmdGitHook(args);
     if (command === 'completions')
         return cmdCompletions(args);
+    if (command === 'sync-doc')
+        return cmdSyncDoc(args);
     if (command === 'ui')
         return cmdUi(args);
     if (command === 'ci-check')
@@ -86,8 +88,6 @@ function main(argv) {
                 return cmdExportJson(store, args);
             case 'import-json':
                 return cmdImportJson(store, args);
-            case 'sync-doc':
-                return cmdSyncDoc(store, args);
             case 'wrapped':
                 return cmdWrapped(store, args);
             case 'team-sync':

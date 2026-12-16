@@ -98,6 +98,7 @@ function main(argv: string[]): number {
   if (command === 'connect') return cmdConnect(args);
   if (command === 'git-hook') return cmdGitHook(args);
   if (command === 'completions') return cmdCompletions(args);
+  if (command === 'sync-doc') return cmdSyncDoc(args);
   if (command === 'ui') return cmdUi(args);
   if (command === 'ci-check') return cmdCiCheck(args);
   if (command === 'doctor') return cmdDoctor(args);
@@ -125,8 +126,6 @@ function main(argv: string[]): number {
         return cmdExportJson(store, args);
       case 'import-json':
         return cmdImportJson(store, args);
-      case 'sync-doc':
-        return cmdSyncDoc(store, args);
       case 'wrapped':
         return cmdWrapped(store, args);
       case 'team-sync':

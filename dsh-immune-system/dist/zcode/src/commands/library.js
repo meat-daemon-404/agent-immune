@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
+import { ImmuneStore } from '../../../core/store/index.js';
 import { renderSkillMarkdown } from '../../../core/export.js';
 import { strings } from '../../../core/i18n.js';
 import { SNAPSHOT_FORMAT, exportLibrary, importLibrary } from '../../../core/sync.js';
@@ -191,20 +192,53 @@ export function cmdImportJson(store, args) {
     process.stdout.write(`imported: ${report.added} added, ${report.merged} merged, ${report.invalid} invalid\n`);
     return 0;
 }
-export function cmdSyncDoc(store, args) {
-    const explicitOut = flagValue(args, '--out');
-    const rawMinHits = flagValue(args, '--min-hits');
+/** Parse the only two sync-doc options before the command opens its store or document. */
+function syncDocOptions(args) {
+    let out;
+    let minHits;
+    for (let i = 0; i < args.length; i++) {
+        const token = args[i];
+        if (token === '--' && i === args.length - 1)
+            break;
+        const eq = token.indexOf('=');
+        const flag = eq === -1 ? token : token.slice(0, eq);
+        if (flag !== '--out' && flag !== '--min-hits')
+            return null;
+        const raw = eq === -1 ? args[++i] : token.slice(eq + 1);
+        if (raw === undefined || (eq === -1 && raw.startsWith('--')) || raw.trim() === '')
+            return null;
+        if (flag === '--out') {
+            out ??= raw.trim();
+        }
+        else {
+            const value = Number(raw);
+            if (!Number.isFinite(value) || value < 0)
+                return null;
+            minHits ??= value;
+        }
+    }
+    return { out, minHits: minHits ?? 3 };
+}
+export function cmdSyncDoc(args) {
+    const options = syncDocOptions(args);
+    if (options === null) {
+        process.stderr.write('sync-doc: unsupported or invalid option. Usage: immune sync-doc [--out <file>] [--min-hits <n>]\n');
+        return 2;
+    }
     const defaultDoc = existsSync(resolve('AGENTS.md'))
         ? resolve('AGENTS.md')
         : existsSync(resolve('CLAUDE.md'))
             ? resolve('CLAUDE.md')
             : resolve('AGENTS.md');
-    const target = explicitOut ? resolve(explicitOut) : defaultDoc;
-    const minHits = rawMinHits !== undefined ? Number(rawMinHits) : 3;
-    const report = syncDoc(store, {
-        file: target,
-        minHits: Number.isFinite(minHits) && minHits >= 0 ? minHits : 3,
-    });
+    const target = options.out ? resolve(options.out) : defaultDoc;
+    const store = new ImmuneStore();
+    let report;
+    try {
+        report = syncDoc(store, { file: target, minHits: options.minHits });
+    }
+    finally {
+        store.close();
+    }
     process.stdout.write(`${report.file}: ${report.rules} rule(s) written (${report.created ? 'section created' : report.replaced ? 'section replaced' : 'appended'})\n` +
         'the section is fenced by immune:generated markers and fully managed - edit outside it, never inside.\n');
     if (report.skipped > 0) {
