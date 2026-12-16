@@ -117,7 +117,12 @@ export function renderCompletions(shell: string): string | null {
         "    wrapped) _arguments '--out=[file]' '--hosts=[list]' '--badge' '--markdown' '--stdout' '--json' '--help' ;;",
         "    team-sync) _arguments '--import' '--check' '--dedupe' '--path=[file]' '--min-hits=[count]' '--json' '--help' ;;",
         "    ci-check) _arguments '--diff=[file]' '--doc=[file]' '--github' '--warn-only' '--json' '--help' ;;",
-        "    sync-doc) _arguments '--out=[target document]:file:_files' '--min-hits=[count]' '--help' ;;",
+        // Treat the subcommand itself as words[1] for Zsh's option parser.
+        '    sync-doc)',
+        '      local -a words=( "${(@)words[2,-1]}" )',
+        '      local -i CURRENT=$(( CURRENT - 1 ))',
+        "      _arguments -S '--out=[target document]:file:_files' '--min-hits=[minimum hit count]:count:' '--help'",
+        '      ;;',
         "    completions) _arguments '1:shell:(bash zsh fish powershell)' ;;",
         "    *) _arguments '--dry-run' '--json' '--all' '--help' ;;",
         '  esac',

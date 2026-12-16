@@ -105,6 +105,10 @@ test('shell generators advertise only sync-doc options, not the generic dry-run 
       assert.equal(result.status, 0, result.stderr);
       const lines = result.stdout.split('\n');
       const branch = lines.filter((line) => /(?:^\s*sync-doc\)|__fish_seen_subcommand_from sync-doc)/.test(line));
+      if (shell === 'zsh') {
+        const block = result.stdout.match(/^\s*sync-doc\)([\s\S]*?);;/m);
+        if (block) branch.push(block[1]);
+      }
       const power = lines.findIndex((line) => /\$tokens\[1\] -eq "sync-doc"/.test(line));
       if (power !== -1) branch.push(lines[power + 1]);
       assert.ok(branch.length, shell);
@@ -137,5 +141,71 @@ test('actual Bash completion matches sync-doc prefixes for both command names', 
         assert.equal(completed.stdout, expected, bin + ': ' + prefix);
       }
     }
+  });
+});
+
+test('native Zsh Tab completes sync-doc flags and filenames without offering invalid options', { skip: process.platform === 'win32' }, (t) => {
+  withFixture((dir) => {
+    const probe = spawnSync('zsh', ['-fc', 'zmodload zsh/zpty'], {
+      cwd: dir,
+      env: { PATH: process.env.PATH, HOME: dir, ZDOTDIR: dir },
+      stdio: 'ignore',
+      timeout: 3000,
+    });
+    if (probe.error?.code === 'ENOENT' || (!probe.error && probe.status === 1)) {
+      t.skip('Zsh with the zpty module is not installed');
+      return;
+    }
+    assert.ifError(probe.error);
+    assert.equal(probe.status, 0);
+    const rendered = run(dir, 'completions', 'zsh');
+    assert.equal(rendered.status, 0, rendered.stderr);
+    writeFileSync(join(dir, 'completion.zsh'), rendered.stdout);
+    const note = join(dir, 'Report draft.md');
+    writeFileSync(note, '# Synthetic note\n');
+
+    // Run an interactive native Zsh without user profiles; the shell functions
+    // record the completed argv without executing a document operation.
+    const bootstrap = [
+      'PS1=',
+      'RPS1=',
+      'bindkey -e',
+      'autoload -Uz compinit',
+      'compinit -i -D',
+      'source ./completion.zsh',
+      'immune() { printf "\\n%s%s" __IMMUNE_ ARGS__; printf "\\037%s" "$@"; printf "\\n"; }',
+      'functions[dsh-immune-system]=$functions[immune]',
+      'printf "\\n%s%s\\n" __IMMUNE_ READY__',
+    ].join('; ');
+    const driver = [
+      'zmodload zsh/zpty || exit 2',
+      'export ZDOTDIR="$HOME" TERM=xterm',
+      'zpty session zsh -f -i || exit 3',
+      "trap 'zpty -d session' EXIT",
+      'zpty -w session "$1"',
+      'shift',
+      "zpty -rm session line $'*\\n__IMMUNE_READY__\\r\\n' || exit 4",
+      'for command in "$@"; do',
+      "  zpty -w session \"$command\"$'\\t'",
+      "  zpty -rm session line $'*\\n__IMMUNE_ARGS__\\037*\\r\\n' || exit 5",
+      '  print -rn -- "$line"',
+      'done',
+    ].join('\n');
+    const cases = [
+      ['immune sync-doc --ou', ['sync-doc', '--out']],
+      ['dsh-immune-system sync-doc --min', ['sync-doc', '--min-hits']],
+      ['immune sync-doc --he', ['sync-doc', '--help']],
+      ['dsh-immune-system sync-doc --out Rep', ['sync-doc', '--out', 'Report draft.md']],
+      ['immune sync-doc --out=Rep', ['sync-doc', '--out=Report draft.md']],
+      ['dsh-immune-system sync-doc --min-hits 0 --ou', ['sync-doc', '--min-hits', '0', '--out']],
+      ['immune sync-doc --d', ['sync-doc', '--d']],
+      ['dsh-immune-system sync-doc -- --he', ['sync-doc', '--', '--he']],
+      ['immune sy', ['sync-doc']],
+    ];
+    const completion = launch(dir, 'zsh', ['-f', '-c', driver, '_', bootstrap, ...cases.map(([input]) => input)]);
+    assert.equal(completion.status, 0, completion.stderr);
+    const actual = Array.from(completion.stdout.matchAll(/(?:^|\n)__IMMUNE_ARGS__\x1f([^\r\n]+)/g), (m) => m[1].split('\x1f'));
+    assert.deepEqual(actual, cases.map(([, expected]) => expected));
+    assert.equal(readFileSync(note, 'utf8'), '# Synthetic note\n');
   });
 });
