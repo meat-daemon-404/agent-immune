@@ -6,8 +6,10 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { syncDoc } from '../dsh-immune-system/dist/core/sync-doc.js';
+import { ImmuneStore } from '../dsh-immune-system/dist/core/store/index.js';
 
 const cli = fileURLToPath(new URL('../dsh-immune-system/dist/zcode/src/cli.js', import.meta.url));
+const stop = fileURLToPath(new URL('../dsh-immune-system/dist/zcode/src/hooks/stop.js', import.meta.url));
 
 function withFixture(fn) {
   const dir = mkdtempSync(join(tmpdir(), 'immune-sync-doc-cli-'));
@@ -19,7 +21,7 @@ function withFixture(fn) {
   }
 }
 
-function launch(dir, command, args) {
+function launch(dir, command, args, options = {}) {
   const result = spawnSync(command, args, {
     cwd: dir,
     env: {
@@ -41,7 +43,9 @@ function launch(dir, command, args) {
       GIT_TERMINAL_PROMPT: '0',
       GIT_ALLOW_PROTOCOL: '',
       LC_ALL: 'C.UTF-8',
+      ...options.env,
     },
+    input: options.input,
     encoding: 'utf8',
     timeout: 10000,
     windowsHide: true,
@@ -97,6 +101,44 @@ test('sync-doc retains default, explicit and help paths', () => {
     assert.match(normal.stdout, /0 rule\(s\) written \(appended\)/);
     assert.match(readFileSync(file, 'utf8'), /^# Still here\n\n<!-- immune:generated start -->/);
   });
+});
+
+test('turn-end sync defaults to three hits but honors an explicit zero', () => {
+  for (const minimum of [undefined, '', ' \t ', '0', '3']) {
+    withFixture((dir) => {
+      const file = join(dir, 'AGENTS.md');
+      writeFileSync(file, '# Synthetic notebook\n');
+      const store = new ImmuneStore({ dbPath: join(dir, 'fixture.sqlite') });
+      try {
+        for (const [hits, trigger, symptom, prescription] of [
+          [1, 'check printed date', 'A calendar date changed', 'Read the printed calendar before choosing a date.'],
+          [3, 'state axis units', 'A chart unit is missing', 'Write the unit of measurement next to each axis.'],
+        ]) {
+          const id = store.insert({ trigger_pattern: trigger, symptom, prescription, tool_name: 'Read' });
+          assert.ok(id);
+          store.db.prepare('UPDATE antibodies SET hit_count = ? WHERE id = ?').run(hits, id);
+        }
+      } finally {
+        store.close();
+      }
+      const result = launch(dir, process.execPath, [stop], {
+        input: '{"session_id":"fixture-autosync-threshold"}',
+        env: {
+          IMMUNE_SYNC_DOC: '1',
+          ...(minimum === undefined ? {} : { IMMUNE_SYNC_DOC_MIN_HITS: minimum }),
+          ZCODE_PROJECT_DIR: dir,
+          IMMUNE_TEAM_SYNC: 'off',
+          IMMUNE_SLEEP_CONSOLIDATE: 'off',
+          IMMUNE_GLOBAL_LIBRARY: '0',
+          NODE_NO_WARNINGS: '1',
+        },
+      });
+      assert.equal(result.status, 0, result.stderr);
+      const text = readFileSync(file, 'utf8');
+      assert.match(text, /state axis units/);
+      assert.equal(text.includes('check printed date'), minimum === '0', JSON.stringify(minimum));
+    });
+  }
 });
 
 test('shell generators advertise only sync-doc options, not the generic dry-run fallback', () => {

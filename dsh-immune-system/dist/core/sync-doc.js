@@ -139,7 +139,8 @@ export function maybeSyncDocAfterDrain(store, env = process.env) {
         return null;
     const defaultFile = env.ZCODE_PROJECT_DIR ? join(env.ZCODE_PROJECT_DIR, 'AGENTS.md') : 'AGENTS.md';
     const file = raw === '1' || raw.toLowerCase() === 'true' ? defaultFile : raw;
-    const minHitsRaw = Number(env.IMMUNE_SYNC_DOC_MIN_HITS ?? '');
+    const minHitsText = env.IMMUNE_SYNC_DOC_MIN_HITS?.trim();
+    const minHitsRaw = minHitsText ? Number(minHitsText) : Number.NaN;
     try {
         return syncDoc(store, {
             file,
