@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { syncDoc } from '../dsh-immune-system/dist/core/sync-doc.js';
 
 const cli = fileURLToPath(new URL('../dsh-immune-system/dist/zcode/src/cli.js', import.meta.url));
 
@@ -207,5 +208,85 @@ test('native Zsh Tab completes sync-doc flags and filenames without offering inv
     const actual = Array.from(completion.stdout.matchAll(/(?:^|\n)__IMMUNE_ARGS__\x1f([^\r\n]+)/g), (m) => m[1].split('\x1f'));
     assert.deepEqual(actual, cases.map(([, expected]) => expected));
     assert.equal(readFileSync(note, 'utf8'), '# Synthetic note\n');
+  });
+});
+
+test('sync-doc replaces a CRLF section without changing handwritten bytes', () => {
+  withFixture((dir) => {
+    const target = '巡检 Handbook.md';
+    const file = join(dir, target);
+    const start = '<!-- immune:generated start -->';
+    const end = '<!-- immune:generated end -->';
+    const before = '\uFEFF# Notes\r\n\r\nHandwritten paragraph.  \r\n\r\n';
+    const after = ' \t\r\n\r\n尾部内容\r\n';
+    writeFileSync(file, before + start + '\r\nold rules\r\n' + end + after);
+    let output;
+    for (let i = 0; i < 2; i++) {
+      const result = run(dir, 'sync-doc', '--out', target);
+      assert.equal(result.status, 0, result.stderr);
+      assert.match(result.stdout, /section replaced/);
+      const data = readFileSync(file, 'utf8');
+      assert.ok(data.startsWith(before + start + '\r\n'));
+      assert.ok(data.endsWith(end + after));
+      assert.doesNotMatch(data.replace(/\r\n/g, ''), /[\r\n]/);
+      assert.doesNotMatch(data, /old rules/);
+      if (i) assert.equal(data, output);
+      else output = data;
+    }
+  });
+});
+
+test('sync-doc appends with CRLF without trimming the note prefix', () => {
+  withFixture((dir) => {
+    const target = 'notes.md';
+    const file = join(dir, target);
+    const start = '<!-- immune:generated start -->';
+    const original = '# CRLF\r\nFinal handwritten line with a hard break.  ';
+    writeFileSync(file, original);
+    const result = run(dir, 'sync-doc', '--out=' + target);
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /appended/);
+    const data = readFileSync(file, 'utf8');
+    assert.ok(data.startsWith(original + '\r\n\r\n' + start + '\r\n'));
+    assert.doesNotMatch(data.replace(/\r\n/g, ''), /[\r\n]/);
+    assert.ok(data.endsWith('<!-- immune:generated end -->\r\n'));
+    const replay = run(dir, 'sync-doc', '--out=' + target);
+    assert.equal(replay.status, 0, replay.stderr);
+    assert.equal(readFileSync(file, 'utf8'), data);
+  });
+});
+
+test('syncDoc preserves custom heading line endings without touching handwritten CRLF', () => {
+  const start = '<!-- immune:generated start -->';
+  const end = '<!-- immune:generated end -->';
+  const heading = '## Heading\r\nCustom line\n第四行';
+  const headingCRLF = '## Heading\r\nCustom line\r\n第四行';
+  const store = { exportable: () => [] };
+  const prefix = '\uFEFF# Notes\r\nAuthored hard break.  \r\n\r\n';
+  const suffix = ' \t\r\n\r\n手写尾注  \r\n';
+  withFixture((dir) => {
+    for (const [name, original, trailer, replaced] of [
+      ['append', prefix, '\r\n', false],
+      ['replace', prefix + start + '\r\nold\r\n' + end + suffix, suffix, true],
+    ]) {
+      const file = join(dir, name + '.md');
+      writeFileSync(file, original);
+      assert.equal(syncDoc(store, { file, heading }).replaced, replaced);
+      const data = readFileSync(file, 'utf8');
+      assert.ok(data.startsWith(prefix + start + '\r\n\r\n' + headingCRLF + '\r\n\r\n'));
+      assert.ok(data.endsWith(end + trailer));
+      assert.doesNotMatch(data.replace(/\r\n/g, ''), /[\r\n]/);
+      assert.equal(syncDoc(store, { file, heading }).replaced, true);
+      assert.equal(readFileSync(file, 'utf8'), data);
+    }
+    // Do not pick a new format for LF-only or mixed authored input.
+    for (const [name, authored] of [['lf', '# LF note\n'], ['mixed', '# Mixed\r\nauthored\n']]) {
+      const file = join(dir, name + '.md');
+      writeFileSync(file, authored);
+      syncDoc(store, { file, heading });
+      const data = readFileSync(file, 'utf8');
+      assert.ok(data.startsWith(authored + '\n' + start + '\n\n' + heading + '\n\n'));
+      assert.ok(data.endsWith(end + '\n'));
+    }
   });
 });

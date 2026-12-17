@@ -82,9 +82,13 @@ export function syncDoc(store, opts) {
     const scope = deriveProjectScope(dirname(file));
     const candidates = store.exportable(minHits, scope);
     const safeRows = candidates.filter((row) => shareSanityCheck([row]).length === 0);
-    const section = buildSectionFromRows(safeRows, heading);
     const existed = existsSync(file);
     const current = existed ? readFileSync(file, 'utf8') : '';
+    // Keep a consistently CRLF document in its original format. Leave mixed
+    // and LF documents on the existing path rather than guessing their style.
+    const crlf = current.includes('\r\n') && !/(^|[^\r])\n|\r(?!\n)/.test(current);
+    const generated = buildSectionFromRows(safeRows, heading);
+    const section = crlf ? generated.replace(/\r?\n/g, '\r\n') : generated;
     const startIndex = current.indexOf(SECTION_START);
     const endIndex = current.indexOf(SECTION_END);
     if ((startIndex >= 0 || endIndex >= 0) && !validManagedMarkers(current, startIndex, endIndex)) {
@@ -93,12 +97,17 @@ export function syncDoc(store, opts) {
     let next;
     let replaced = false;
     if (startIndex >= 0 && endIndex > startIndex) {
+        const suffix = current.slice(endIndex + SECTION_END.length);
         next =
             current.slice(0, startIndex) +
                 section.trimEnd() +
-                '\n' +
-                current.slice(endIndex + SECTION_END.length).replace(/^\n+/, '\n');
+                (crlf ? suffix : '\n' + suffix.replace(/^\n+/, '\n'));
         replaced = true;
+    }
+    else if (crlf) {
+        // Do not trim handwritten trailing whitespace (including Markdown breaks).
+        const separator = current.endsWith('\r\n\r\n') ? '' : current.endsWith('\r\n') ? '\r\n' : '\r\n\r\n';
+        next = current + separator + section;
     }
     else {
         next = current.length > 0 ? current.trimEnd() + '\n\n' + section : section;
