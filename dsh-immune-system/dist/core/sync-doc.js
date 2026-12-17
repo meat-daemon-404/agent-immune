@@ -12,6 +12,7 @@
  * before writing (AGENTS.md #18: the writer owns whatever delimiter the
  * downstream consumer parses).
  */
+import { isUtf8 } from 'node:buffer';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { deriveProjectScope } from './hygiene.js';
@@ -83,7 +84,11 @@ export function syncDoc(store, opts) {
     const candidates = store.exportable(minHits, scope);
     const safeRows = candidates.filter((row) => shareSanityCheck([row]).length === 0);
     const existed = existsSync(file);
-    const current = existed ? readFileSync(file, 'utf8') : '';
+    const raw = existed ? readFileSync(file) : null;
+    if (raw !== null && !isUtf8(raw)) {
+        throw new Error('Cannot sync doc: target is not valid UTF-8; file was not changed. Save it as UTF-8 and retry.');
+    }
+    const current = raw?.toString('utf8') ?? '';
     // Keep a consistently CRLF document in its original format. Leave mixed
     // and LF documents on the existing path rather than guessing their style.
     const crlf = current.includes('\r\n') && !/(^|[^\r])\n|\r(?!\n)/.test(current);

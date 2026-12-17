@@ -211,6 +211,55 @@ test('native Zsh Tab completes sync-doc flags and filenames without offering inv
   });
 });
 
+test('sync-doc refuses non-UTF-8 notes without writing replacement characters', () => {
+  const start = '<!-- immune:generated start -->';
+  const end = '<!-- immune:generated end -->';
+  const note = '# Synthetic notes — café 巡检\r\n';
+  const utf16 = Buffer.from(note, 'utf16le');
+  const legacy = Buffer.from('# Café déjà vu\n', 'latin1');
+  const fixtures = [
+    Buffer.concat([Buffer.from([0xff, 0xfe]), utf16]),
+    Buffer.concat([Buffer.from([0xfe, 0xff]), Buffer.from(utf16).swap16()]),
+    legacy,
+    Buffer.concat([legacy, Buffer.from(`${start}\nold\n${end}\n`)]),
+    Buffer.concat([Buffer.from('# Interrupted Unicode note \n'), Buffer.from('尾').subarray(0, 2)]),
+  ];
+  for (const original of fixtures) {
+    for (const explicit of [false, true]) {
+      withFixture((dir) => {
+        const target = explicit ? '巡检 Handbook.md' : 'AGENTS.md';
+        const file = join(dir, target);
+        writeFileSync(file, original);
+        const before = statSync(file, { bigint: true });
+        const result = run(dir, 'sync-doc', ...(explicit ? ['--out', target] : []));
+        assert.equal(result.status, 1, result.stdout);
+        assert.equal(result.stdout, '');
+        assert.match(result.stderr, /target is not valid UTF-8; file was not changed/);
+        assert.deepEqual(readFileSync(file), original);
+        const after = statSync(file, { bigint: true });
+        assert.equal(after.mtimeNs, before.mtimeNs);
+        assert.equal(after.ino, before.ino);
+      });
+    }
+  }
+});
+
+test('sync-doc accepts UTF-8 BOM, supplementary text and a literal replacement character', () => {
+  for (const eol of ['\n', '\r\n']) {
+    withFixture((dir) => {
+      const file = join(dir, 'AGENTS.md');
+      const prefix = '\uFEFF# Handwritten notes Café 汉字 🛰 with literal �' + eol + eol;
+      writeFileSync(file, prefix);
+      const start = '<!-- immune:generated start -->';
+      const result = run(dir, 'sync-doc');
+      assert.equal(result.status, 0, result.stderr);
+      const bytes = readFileSync(file);
+      assert.deepEqual(bytes.subarray(0, Buffer.byteLength(prefix + start + eol)),
+        Buffer.from(prefix + start + eol));
+    });
+  }
+});
+
 test('sync-doc replaces a CRLF section without changing handwritten bytes', () => {
   withFixture((dir) => {
     const target = '巡检 Handbook.md';
