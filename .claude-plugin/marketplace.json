@@ -9,7 +9,7 @@
       "name": "dsh-immune-system",
       "source": "./",
       "description": "Self-evolving pitfall immunity for coding agents — turns failed-then-fixed tool episodes into injected SQLite+FTS5 antibodies.",
-      "version": "4.2.0"
+      "version": "4.2.1"
     }
   ]
 }

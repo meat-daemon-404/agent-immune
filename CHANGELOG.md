@@ -2,6 +2,13 @@
 
 All notable changes to **agent-immune** (`dsh-immune-system`) are documented in this file.
 
+## [4.2.1] - 2026-12-27
+
+### Changed
+- **License alignment**: switched prospectively from `MIT` to frozen `MITNC-1.0` (`MIT + NO CLAUDE`, `LicenseRef-MITNC-1.0`) across `LICENSE`, root `package.json`, `dsh-immune-system/package.json`, `.claude-plugin/plugin.json`, and bilingual READMEs.
+- **Repository cleanup & docs**: removed unrelated competition docs (`docs/传智杯-*`) and old launch drafts (`docs/launch/`), fixed the relative link in `README.galgame.md`, and rewrote `README.md` / `README.zh-CN.md` with clear, concise product intros.
+- **Test isolation**: cleared inherited `IMMUNE_GUARD` env vars in `test/hooks.test.mjs` so default-off assertions pass reliably even when `IMMUNE_GUARD=warn` is enabled on the host.
+
 ## [4.2.0] - 2026-12-27
 
 ### Performance & Reliability (First-Principles Hardening)
