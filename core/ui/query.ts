@@ -8,6 +8,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Antibody, GuardEventSummary, WorkspaceProfile } from '../types.js';
 import type { ImmuneStore } from '../store/index.js';
+import { EVOLUTION_WEEK_MS as WEEK, EVOLUTION_WEEKS } from '../store/jobs.js';
 import type { TriageSummary } from '../triage.js';
 import type { ReceiptSummary } from '../receipts.js';
 import type { HygieneReport } from '../hygiene.js';
@@ -309,9 +310,6 @@ export interface EvolutionStats {
   detours: number;
 }
 
-const WEEK = 7 * 24 * 60 * 60 * 1000;
-const EVOLUTION_WEEKS = 8;
-
 /**
  * Evolution telemetry from what the database actually records. The roadmap's
  * first-try-success-rate and mean-retries curves need per-call outcome history
@@ -329,12 +327,7 @@ export function evolutionStats(store: ImmuneStore, now = Date.now()): EvolutionS
     const bucket = bucketOf(rule.created_at);
     if (bucket >= 0) weeks[bucket] = (weeks[bucket] ?? 0) + 1;
   }
-  const episodeWeeks = new Array<number>(EVOLUTION_WEEKS).fill(0);
-  for (const job of store.listJobs(500)) {
-    if (job.status !== 'done') continue;
-    const bucket = bucketOf(job.created_at);
-    if (bucket >= 0) episodeWeeks[bucket] = (episodeWeeks[bucket] ?? 0) + 1;
-  }
+  const episodeWeeks = store.completedJobWeeks(now);
   const all = store.listAll(true);
   return {
     newRules: weeks,
