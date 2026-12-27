@@ -15,5 +15,6 @@ export declare function cmdDiagnose(store: ImmuneStore, args: string[]): number;
 export declare function cmdCompileRules(store: ImmuneStore, args: string[]): number;
 export declare function cmdAutopsy(store: ImmuneStore, args: string[]): number;
 export declare function cmdGuard(store: ImmuneStore, args: string[]): number;
-export declare function cmdVaccinate(store: ImmuneStore, args: string[]): number;
+/** Validate before opening the database or creating/replacing a lockfile. */
+export declare function cmdVaccinate(args: string[]): number;
 export declare function cmdFederate(store: ImmuneStore, args: string[]): number;

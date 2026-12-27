@@ -767,13 +767,42 @@ export function cmdGuard(store: ImmuneStore, args: string[]): number {
   return verdict.decision === 'block' ? 1 : 0;
 }
 
-export function cmdVaccinate(store: ImmuneStore, args: string[]): number {
-  const asJson = args.includes('--json');
-  const asMarkdown = args.includes('--markdown');
-  const isCheck = args.includes('--check');
-  const shouldApply = args.includes('--apply');
-  const shouldRefresh = args.includes('--refresh');
-  const explicitLock = flagValue(args, '--lockfile');
+/** Validate before opening the database or creating/replacing a lockfile. */
+export function cmdVaccinate(args: string[]): number {
+  const flags = new Set<string>();
+  let explicitLock: string | undefined;
+  for (let i = 0; i < args.length; i++) {
+    const token = args[i]!;
+    if (token === '--' && i === args.length - 1) break;
+    if (['--json', '--markdown', '--check', '--apply', '--refresh'].includes(token)) {
+      flags.add(token);
+      continue;
+    }
+    if (token === '--lockfile' || token.startsWith('--lockfile=')) {
+      const raw = token === '--lockfile' ? args[++i] : token.slice('--lockfile='.length);
+      if (raw !== undefined && raw.trim() !== '' && (token !== '--lockfile' || !raw.startsWith('--'))) {
+        explicitLock ??= raw.trim();
+        continue;
+      }
+    }
+    process.stderr.write('vaccinate: unsupported or invalid option. Usage: immune vaccinate [--check] [--apply] [--refresh] [--lockfile <path>] [--markdown] [--json]\n');
+    return 2;
+  }
+
+  const store = new ImmuneStore();
+  try {
+    return runVaccinate(store, flags, explicitLock);
+  } finally {
+    store.close();
+  }
+}
+
+function runVaccinate(store: ImmuneStore, flags: ReadonlySet<string>, explicitLock?: string): number {
+  const asJson = flags.has('--json');
+  const asMarkdown = flags.has('--markdown');
+  const isCheck = flags.has('--check');
+  const shouldApply = flags.has('--apply');
+  const shouldRefresh = flags.has('--refresh');
   const lockfilePath = resolve(explicitLock ?? join('.immune', 'vaccine.lock.json'));
 
   if (isCheck) {
