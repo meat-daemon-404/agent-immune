@@ -5,7 +5,7 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178C6?logo=typescript&logoColor=white)](https://github.com/meat-daemon-404/agent-immune)
 [![Tests](https://img.shields.io/badge/Tests-node%3Atest-3178C6)](https://github.com/meat-daemon-404/agent-immune/tree/main/test)
 
-[English](README.md) | [简体中文](README.zh-CN.md)
+[English](README.md) | [简体中文](README.zh-CN.md) | [GalGame?](https://meat-daemon-404.github.io/agent-immune/)
 
 > **面向 AI 编程智能体的自进化踩坑免疫系统与执行前爆炸半径拦截器** —— 自动捕获每一次 `失败 → 修复` 的工具调用回合，提炼为可复用的**数字抗体（Antibody）**存入本地 `SQLite + FTS5`，在危险命令执行前进行 0–100 爆炸半径确定性评分与安全改写（`immune guard`），编译可随 Git 提交的 `.immune/vaccine.lock.json` 项目疫苗锁文件（`immune vaccinate`），并支持跨 7 大智能体平台的群体记忆联邦合并（`immune federate`）。
 
