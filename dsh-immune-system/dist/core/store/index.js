@@ -32,7 +32,7 @@ import { claimFailure, hasPendingFailure, injectedIds, injectedPrescriptions, pr
 import { clearStuck, markHypothesized, recordStuckFailure, stuckStreak, topStuckRow, wasHypothesized, } from './stuck.js';
 import { applyEnvMetabolism } from '../env-fingerprint.js';
 import { DETOUR_MIN_PROBES, detourCount, recentDetours, recordDetour, } from './detours.js';
-import { claimJob, claimJobs, enqueueJob, finishJob, listRecentJobs, pendingJobCount, requeueStuckJobs, } from './jobs.js';
+import { claimJob, claimJobs, countCompletedJobWeeks, enqueueJob, finishJob, listRecentJobs, pendingJobCount, requeueStuckJobs, } from './jobs.js';
 export { RETIRE_AFTER_FAILURES } from './antibodies.js';
 export { resolveDbPath } from './path.js';
 export { tokenize, buildFtsQuery } from './tokenize.js';
@@ -584,6 +584,10 @@ export class ImmuneStore {
     /** Newest jobs for telemetry (ROADMAP 3.3); read-only. */
     listJobs(limit = 500) {
         return listRecentJobs(this.db, limit);
+    }
+    /** @internal Read-only counts for the fixed evolution window (ROADMAP 3.3). */
+    completedJobWeeks(now) {
+        return countCompletedJobWeeks(this.db, now);
     }
     /** Claim up to `count` pending jobs, for batch distillation. */
     claimJobs(count) {
