@@ -59,6 +59,8 @@ function main(argv) {
         return cmdCompletions(args);
     if (command === 'sync-doc')
         return cmdSyncDoc(args);
+    if (command === 'vaccinate')
+        return cmdVaccinate(args);
     if (command === 'ui')
         return cmdUi(args);
     if (command === 'ci-check')
@@ -100,8 +102,6 @@ function main(argv) {
                 return cmdCompileRules(store, args);
             case 'guard':
                 return cmdGuard(store, args);
-            case 'vaccinate':
-                return cmdVaccinate(store, args);
             case 'federate':
                 return cmdFederate(store, args);
             case 'stats':
