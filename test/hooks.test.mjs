@@ -12,10 +12,14 @@ const CLI = join(ROOT, 'dsh-immune-system', 'dist', 'zcode', 'src', 'cli.js');
 
 /** Run a hook exactly the way the runtime does: JSON in, JSON out. */
 function runHook(name, event, env) {
+  const childEnv = { ...process.env, ...env };
+  for (const [k, v] of Object.entries(childEnv)) {
+    if (v === undefined) delete childEnv[k];
+  }
   const result = spawnSync(process.execPath, [join(HOOKS, `${name}.js`)], {
     input: JSON.stringify(event),
     encoding: 'utf8',
-    env: { ...process.env, ...env },
+    env: childEnv,
   });
   return result;
 }
@@ -165,7 +169,8 @@ test('the guard is off by default and denies only when asked', async (t) => {
   };
 
   // Default: advisory system only, and nothing learned yet means no output.
-  const silent = runHook('pre-tool-use', call, base);
+  // Explicitly clear any host-level IMMUNE_GUARD env var so the default is tested honestly.
+  const silent = runHook('pre-tool-use', call, { ...base, IMMUNE_GUARD: undefined });
   assert.equal(silent.status, 0);
   assert.equal(silent.stdout, '', 'guards must be opt-in');
 
