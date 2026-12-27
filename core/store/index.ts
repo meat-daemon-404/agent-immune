@@ -54,6 +54,7 @@ import {
 } from './turn-state.js';
 import {
   bumpHits,
+  bumpRulesEpoch,
   exportableAntibodies,
   findMatches,
   getAntibodyById,
@@ -62,6 +63,7 @@ import {
   markPromoted,
   mutateRule,
   penalizeAntibodies,
+  rebuildCjkBigrams,
   removeAntibody,
   setAntibodyStatus,
   setPrescription as setAntibodyPrescription,
@@ -760,7 +762,16 @@ export class ImmuneStore {
   // ---------------------------------------------------- v2 intelligence & hygiene
   /** Run admission hygiene audit/repair across stored antibodies. */
   repairHygiene(opts: { dryRun?: boolean } = {}): HygieneReport {
-    return repairLibraryHygiene(this.db, opts);
+    const report = repairLibraryHygiene(this.db, opts);
+    if (!opts.dryRun) {
+      try {
+        rebuildCjkBigrams(this.db);
+        bumpRulesEpoch(this.db);
+      } catch {
+        // Non-fatal on legacy DBs.
+      }
+    }
+    return report;
   }
 
   /** Read Red-3 Triage telemetry across failure buckets. */

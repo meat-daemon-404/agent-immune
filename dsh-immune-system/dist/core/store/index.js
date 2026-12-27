@@ -25,7 +25,7 @@ export const SUPPRESSED_REPEATS_KEY = 'suppressed_repeats';
 export const LLM_SUCCESS_KEY = 'llm_distilled';
 export const LLM_FALLBACK_KEY = 'llm_fallbacks';
 import { bumpTurn, claimPromptTurn, clearPromptTurn, clearTurnState, readTurnState, recordTurnInjection, shouldSuppress, } from './turn-state.js';
-import { bumpHits, exportableAntibodies, findMatches, getAntibodyById, insertAntibody, listAntibodies, markPromoted, mutateRule, penalizeAntibodies, removeAntibody, setAntibodyStatus, setPrescription as setAntibodyPrescription, consolidateAntibodies, newestActiveId, pruneZombieAntibodies, retireZombieAntibodies, } from './antibodies.js';
+import { bumpHits, bumpRulesEpoch, exportableAntibodies, findMatches, getAntibodyById, insertAntibody, listAntibodies, markPromoted, mutateRule, penalizeAntibodies, rebuildCjkBigrams, removeAntibody, setAntibodyStatus, setPrescription as setAntibodyPrescription, consolidateAntibodies, newestActiveId, pruneZombieAntibodies, retireZombieAntibodies, } from './antibodies.js';
 import { installSeedPack, removeSeedPack, seededPackCounts } from './seeds.js';
 import { crossModelRuleCount, modelBreakdown, recordModelFails, recordModelHits, resolveModel, } from './models.js';
 import { claimFailure, hasPendingFailure, injectedIds, injectedPrescriptions, probeStreakCount, pruneStale, recordFailure, recordInjection, recordProbeOutcome, recordRepairAction, topProbeStreak, attachHumanHint, } from './episodes.js';
@@ -517,7 +517,17 @@ export class ImmuneStore {
     // ---------------------------------------------------- v2 intelligence & hygiene
     /** Run admission hygiene audit/repair across stored antibodies. */
     repairHygiene(opts = {}) {
-        return repairLibraryHygiene(this.db, opts);
+        const report = repairLibraryHygiene(this.db, opts);
+        if (!opts.dryRun) {
+            try {
+                rebuildCjkBigrams(this.db);
+                bumpRulesEpoch(this.db);
+            }
+            catch {
+                // Non-fatal on legacy DBs.
+            }
+        }
+        return report;
     }
     /** Read Red-3 Triage telemetry across failure buckets. */
     triageSummary(limit = 20) {

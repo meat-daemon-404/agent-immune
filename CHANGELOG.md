@@ -2,6 +2,14 @@
 
 All notable changes to **agent-immune** (`dsh-immune-system`) are documented in this file.
 
+## [4.2.0] - 2026-12-27
+
+### Performance & Reliability (First-Principles Hardening)
+- **Eliminated `O(N^2)` Insert Bottleneck & 10k-Rule Query Blow-Up (`core/store/schema.ts`, `core/store/antibodies.ts`, `core/store/open.ts`)**: Replaced 8 full-table `LIKE '%token%'` scans in `findMergeCandidates()` with `antibodies_fts MATCH`, added additive `cjk_bigrams(gram, rule_id, in_trigger)` B-tree inverted index with high-DF stop-gram filtering (`df <= 300`), and added monotonic `meta.rules_epoch` for O(1) cache validation. At `N = 10,000` rules: indexing dropped from `30,707 ms` (`3.07 ms/rule`) to `4,041 ms` (`0.40 ms/rule`, **7.6x**), query `p50` dropped from `22.67 ms` to `0.26 ms` (**87.2x**), and `p95` dropped from `31.23 ms` to `0.50 ms` (**62.5x**).
+- **Decoupled One-Shot Hygiene Self-Healing (`core/hygiene.ts`, `core/store/open.ts`)**: Added `HYGIENE_POLICY_VERSION = 2` gated via `meta.hygiene_policy_version` so existing `PRAGMA user_version = 4` databases automatically run `repairLibraryHygiene()` and `cjk_bigrams` backfill once instead of bypassing tightened rules forever. Tightened `SCRIPT_DUMP_OR_CHAT_RE` (conversational Chinese request dumps) and added `SELF_NOISE_TRIGGER_RE` (unrewritten plugin source traces).
+- **Anti-Rot Reliability Scoring (`core/store/antibodies.ts`, `core/store/rerank.ts`)**: Added `wilsonLowerBound()` and `effectiveReliabilityFactor(hit_count, fail_count, ignored_count)` in `rerank()` so noisy high-hit rules can no longer stay permanently pinned above clean rules, while keeping all legacy `shouldRetire()` unit-test contracts intact.
+- **Evidence, Benchmarks & Tests**: Added `scripts/bench-real-corpus.mjs` (read-only multi-host production DB audit + in-memory hygiene dry-run), expanded `scripts/bench-scale.mjs` to `300 / 3,000 / 10,000` rules, added `test/v42-first-principles.test.mjs`, and documented full production evidence in `docs/FIRST-PRINCIPLES-V42.md`.
+
 ## [4.1.0] - 2026-11-21
 
 ### Security

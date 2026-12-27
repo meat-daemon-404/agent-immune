@@ -1,4 +1,5 @@
 import { lexicalTriggerAffinity, prepareLexicalQuery } from '../retrieval.js';
+import { effectiveReliabilityFactor } from './antibodies.js';
 /** Path-ish tokens in the query: names with an extension, or dotted dirs. */
 function queryPathTokens(query) {
     const tokens = new Set();
@@ -61,6 +62,9 @@ export function rerank(candidates, opts) {
             score *= 0.85;
         const stamp = antibody.updated_at || antibody.created_at || now;
         score *= timeDecay(now - stamp);
+        // V4.2 anti-rot: demote high-hit rules with elevated failure or ignore rates
+        // so noisy rules can no longer stay permanently on top via inflated hit_count.
+        score *= effectiveReliabilityFactor(antibody.hit_count ?? 0, antibody.fail_count ?? 0, antibody.ignored_count ?? 0);
         return { antibody, score };
     });
     scored.sort((a, b) => b.score - a.score);

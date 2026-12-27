@@ -1,5 +1,11 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Antibody, NewAntibody, RuleQualityGrade } from './types.js';
+/**
+ * Monotonic hygiene admission policy version. Stored in `meta.hygiene_policy_version`
+ * so existing v4 databases run `repairLibraryHygiene()` exactly once when policy
+ * rules tighten, without bypassing the `PRAGMA user_version` fast path afterwards.
+ */
+export declare const HYGIENE_POLICY_VERSION = 2;
 /** Walk up from `cwd` to the nearest repo/workspace root (stopping before drive/home root). */
 export declare function resolveWorkspaceRoot(cwd?: string): string;
 /**

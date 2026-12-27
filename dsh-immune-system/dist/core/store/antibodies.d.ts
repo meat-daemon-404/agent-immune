@@ -8,6 +8,25 @@ export declare const RETIRE_AFTER_FAILURES = 3;
 export declare const RETIRE_FAILURE_RATE = 0.25;
 /** True when the evidence says this rule is noise rather than occasionally unlucky. */
 export declare function shouldRetire(hitCount: number, failCount: number): boolean;
+/**
+ * Wilson score lower confidence bound for a Bernoulli failure/ignore rate.
+ * Prevents low-sample flukes from looking catastrophic while still surfacing
+ * high-hit rules with statistically significant systematic failure.
+ */
+export declare function wilsonLowerBound(failures: number, trials: number, z?: number): number;
+/**
+ * V4.2 anti-rot reliability multiplier in [0.25, 1.0].
+ * Penalizes rules whose failure or ignore rates exceed random chance so noisy
+ * high-hit rules can no longer stay permanently pinned at the top of recall.
+ */
+export declare function effectiveReliabilityFactor(hitCount: number, failCount: number, ignoredCount?: number): number;
+/** Monotonic metadata key bumped on antibody mutations for O(1) cache validation. */
+export declare const RULES_EPOCH_META_KEY = "rules_epoch";
+export declare function bumpRulesEpoch(db: DatabaseSync): void;
+/** Sync the additive `cjk_bigrams` inverted index for a single rule. */
+export declare function syncCjkBigrams(db: DatabaseSync, ruleId: number, trigger: string, symptom: string, prescription: string, status: AntibodyStatus): void;
+/** Rebuild the additive `cjk_bigrams` inverted index for all active rules. */
+export declare function rebuildCjkBigrams(db: DatabaseSync): number;
 /** Prescriptions at or above this similarity are the same rule. */
 export declare const MERGE_THRESHOLD = 0.7;
 /** Where a new rule came from; decides whether it may overwrite existing text. */

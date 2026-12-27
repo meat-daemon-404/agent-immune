@@ -1,4 +1,6 @@
 import { DatabaseSync } from 'node:sqlite';
+export declare const HYGIENE_POLICY_META_KEY = "hygiene_policy_version";
+export declare const CJK_BIGRAMS_META_KEY = "cjk_bigrams_ready";
 /**
  * Open (and initialise) the immune database.
  *

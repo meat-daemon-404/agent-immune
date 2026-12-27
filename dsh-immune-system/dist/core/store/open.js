@@ -2,7 +2,67 @@ import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { SCHEMA_STATEMENTS, SCHEMA_VERSION } from './schema.js';
-import { repairLibraryHygiene } from '../hygiene.js';
+import { HYGIENE_POLICY_VERSION, repairLibraryHygiene } from '../hygiene.js';
+import { rebuildCjkBigrams } from './antibodies.js';
+export const HYGIENE_POLICY_META_KEY = 'hygiene_policy_version';
+export const CJK_BIGRAMS_META_KEY = 'cjk_bigrams_ready';
+function readMetaInt(db, key) {
+    try {
+        const row = db.prepare('SELECT value FROM meta WHERE key = ?').get(key);
+        const n = Number(row?.value ?? 0);
+        return Number.isFinite(n) ? n : 0;
+    }
+    catch {
+        return 0;
+    }
+}
+function writeMetaVal(db, key, value) {
+    try {
+        db.prepare('INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').run(key, value);
+    }
+    catch {
+        // Read-only DB: leave unstamped.
+    }
+}
+function ensureV42AdditiveMaintenance(db) {
+    const policyVer = readMetaInt(db, HYGIENE_POLICY_META_KEY);
+    const bigramsReady = readMetaInt(db, CJK_BIGRAMS_META_KEY);
+    if (policyVer >= HYGIENE_POLICY_VERSION && bigramsReady >= 1)
+        return;
+    try {
+        db.exec(`
+      CREATE TABLE IF NOT EXISTS cjk_bigrams (
+        gram       TEXT    NOT NULL,
+        rule_id    INTEGER NOT NULL,
+        in_trigger INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (gram, rule_id)
+      );
+      CREATE INDEX IF NOT EXISTS idx_cjk_bigrams_gram ON cjk_bigrams(gram, in_trigger DESC);
+    `);
+    }
+    catch {
+        // Read-only DB: skip additive DDL.
+        return;
+    }
+    if (policyVer < HYGIENE_POLICY_VERSION) {
+        try {
+            repairLibraryHygiene(db);
+            writeMetaVal(db, HYGIENE_POLICY_META_KEY, String(HYGIENE_POLICY_VERSION));
+        }
+        catch {
+            // Best-effort hygiene pass on existing v4 DBs.
+        }
+    }
+    if (bigramsReady < 1) {
+        try {
+            rebuildCjkBigrams(db);
+            writeMetaVal(db, CJK_BIGRAMS_META_KEY, '1');
+        }
+        catch {
+            // Best-effort inverted index backfill.
+        }
+    }
+}
 /**
  * Open (and initialise) the immune database.
  *
@@ -22,6 +82,7 @@ export function openDatabase(dbPath) {
     const currentVersion = Number(db.prepare('PRAGMA user_version').get()
         ?.user_version ?? 0);
     if (dbPath !== ':memory:' && currentVersion === SCHEMA_VERSION) {
+        ensureV42AdditiveMaintenance(db);
         return db;
     }
     let migratedOk = false;
@@ -58,6 +119,9 @@ export function openDatabase(dbPath) {
         if (migratedOk) {
             try {
                 db.prepare(`PRAGMA user_version = ${SCHEMA_VERSION}`).run();
+                writeMetaVal(db, HYGIENE_POLICY_META_KEY, String(HYGIENE_POLICY_VERSION));
+                rebuildCjkBigrams(db);
+                writeMetaVal(db, CJK_BIGRAMS_META_KEY, '1');
             }
             catch {
                 // Read-only databases still work without stamping user_version.

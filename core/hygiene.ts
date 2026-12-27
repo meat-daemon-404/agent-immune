@@ -44,7 +44,16 @@ const INLINE_CODE_DUMP_RE =
 const AD_HOC_PROBE_CMD_RE =
   /^(?:(?:bash|pwsh|powershell|cmd):\s*)?(?:grep|rg|sed|awk|head|tail|cat|ls|dir|find|tasklist|Get-ChildItem|Get-NetTCPConnection|Get-Process|Get-Content|Select-String|Write-Output|\$[A-Za-z_]+\s*=|set\s+-[a-z]\s+[A-Z_]+=)/i;
 const SCRIPT_DUMP_OR_CHAT_RE =
-  /^(?:(?:pwsh|powershell):\s*.*(?:\$[A-Za-z_]+=|nWrite-Out|\$pids\s*=\s*\d+)|还有[，,]|\$env:USERPROFILE)/i;
+  /^(?:(?:pwsh|powershell):\s*.*(?:\$[A-Za-z_]+=|nWrite-Out|\$pids\s*=\s*\d+)|还有[，,]|\$env:USERPROFILE|(?:你看|帮我|能不能|我想|请帮|可以多|再多搞|麻烦|顺便|要不|我觉得)(?:能不能|再|帮|把|给|看|改|加|搞))/i;
+const SELF_NOISE_TRIGGER_RE =
+  /\b(?:dsh-plugin-immune|dsh-immune-system|immune-dash\.sqlite|antibodies\.ts|cordis\.patch\.yml)\b/i;
+
+/**
+ * Monotonic hygiene admission policy version. Stored in `meta.hygiene_policy_version`
+ * so existing v4 databases run `repairLibraryHygiene()` exactly once when policy
+ * rules tighten, without bypassing the `PRAGMA user_version` fast path afterwards.
+ */
+export const HYGIENE_POLICY_VERSION = 2;
 
 const WIN_DRIVE_PATH_RE = /^[A-Za-z]:(?:[\\/]|$)/;
 
@@ -313,6 +322,19 @@ export function classifyRuleQuality(
       score: rubric.total,
       universalEligible: false,
       quarantineReason: 'unrewritten shell script or chat fragment dump',
+      issues: rubric.issues,
+    };
+  }
+  if (
+    isUnrewrittenRule &&
+    SELF_NOISE_TRIGGER_RE.test(`${ab.trigger_pattern} ${bare}`) &&
+    !matchGenericLesson(s)
+  ) {
+    return {
+      grade: 'quarantined',
+      score: rubric.total,
+      universalEligible: false,
+      quarantineReason: 'self-referential immune plugin trace dump',
       issues: rubric.issues,
     };
   }

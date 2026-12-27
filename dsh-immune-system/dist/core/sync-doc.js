@@ -49,9 +49,9 @@ export function buildDocSection(store, minHits, heading, projectScope) {
 // Refuse ambiguous markers before changing any part of a document.
 function validManagedMarkers(text, start, end) {
     if (start < 0 || end <= start ||
-            text.indexOf(SECTION_START, start + SECTION_START.length) !== -1 ||
-            text.indexOf(SECTION_END, end + SECTION_END.length) !== -1) return false;
-
+        text.indexOf(SECTION_START, start + SECTION_START.length) !== -1 ||
+        text.indexOf(SECTION_END, end + SECTION_END.length) !== -1)
+        return false;
     let fence;
     let sawStart = false;
     let sawEnd = false;
@@ -69,12 +69,13 @@ function validManagedMarkers(text, start, end) {
             fence = run;
             continue;
         }
-        if (line.trimEnd() === SECTION_START) sawStart = true;
-        if (line.trimEnd() === SECTION_END) sawEnd = true;
+        if (line.trimEnd() === SECTION_START)
+            sawStart = true;
+        if (line.trimEnd() === SECTION_END)
+            sawEnd = true;
     }
     return sawStart && sawEnd;
 }
-
 /** Create or replace the managed section in the target doc. */
 export function syncDoc(store, opts) {
     const file = opts.file;

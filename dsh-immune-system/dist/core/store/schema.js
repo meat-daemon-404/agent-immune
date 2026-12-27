@@ -202,4 +202,12 @@ export const SCHEMA_STATEMENTS = [
   )`,
     `CREATE INDEX IF NOT EXISTS idx_guard_events_created ON guard_events(created_at DESC)`,
     `CREATE INDEX IF NOT EXISTS idx_guard_events_decision ON guard_events(decision, created_at DESC)`,
+    // V4.2: Additive CJK 2-gram inverted index (eliminates full-table LIKE scans at 10k+ rules).
+    `CREATE TABLE IF NOT EXISTS cjk_bigrams (
+    gram       TEXT    NOT NULL,
+    rule_id    INTEGER NOT NULL,
+    in_trigger INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (gram, rule_id)
+  )`,
+    `CREATE INDEX IF NOT EXISTS idx_cjk_bigrams_gram ON cjk_bigrams(gram, in_trigger DESC)`,
 ];

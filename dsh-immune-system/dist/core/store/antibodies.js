@@ -20,6 +20,95 @@ export function shouldRetire(hitCount, failCount) {
     const deliveries = Math.max(hitCount, failCount);
     return failCount >= deliveries * RETIRE_FAILURE_RATE;
 }
+/**
+ * Wilson score lower confidence bound for a Bernoulli failure/ignore rate.
+ * Prevents low-sample flukes from looking catastrophic while still surfacing
+ * high-hit rules with statistically significant systematic failure.
+ */
+export function wilsonLowerBound(failures, trials, z = 1.645) {
+    if (trials <= 0 || failures <= 0)
+        return 0;
+    const p = Math.min(1, failures / trials);
+    const z2 = z * z;
+    const denom = 1 + z2 / trials;
+    const center = p + z2 / (2 * trials);
+    const margin = z * Math.sqrt((p * (1 - p) + z2 / (4 * trials)) / trials);
+    return Math.max(0, (center - margin) / denom);
+}
+/**
+ * V4.2 anti-rot reliability multiplier in [0.25, 1.0].
+ * Penalizes rules whose failure or ignore rates exceed random chance so noisy
+ * high-hit rules can no longer stay permanently pinned at the top of recall.
+ */
+export function effectiveReliabilityFactor(hitCount, failCount, ignoredCount = 0) {
+    const trials = Math.max(hitCount, failCount + ignoredCount, 0);
+    if (trials < 3)
+        return 1.0;
+    const failBound = wilsonLowerBound(failCount, trials, 1.28);
+    const ignBound = wilsonLowerBound(ignoredCount, trials, 1.28);
+    // Ignores weigh half as much as explicit post-injection failures.
+    const weightedRisk = Math.min(0.75, failBound * 2.2 + ignBound * 1.1);
+    return Math.max(0.25, Number((1 - weightedRisk).toFixed(4)));
+}
+/** Monotonic metadata key bumped on antibody mutations for O(1) cache validation. */
+export const RULES_EPOCH_META_KEY = 'rules_epoch';
+export function bumpRulesEpoch(db) {
+    try {
+        db.prepare(`INSERT INTO meta (key, value) VALUES (?, '1')
+       ON CONFLICT(key) DO UPDATE SET value = CAST(COALESCE(CAST(value AS INTEGER), 0) + 1 AS TEXT)`).run(RULES_EPOCH_META_KEY);
+    }
+    catch {
+        // Non-fatal on read-only DBs or minimal test tables.
+    }
+}
+function collectRuleBigrams(trigger, symptom, prescription) {
+    const trigSet = new Set(cjkBigrams(trigger, 64));
+    const bodySet = new Set(cjkBigrams(`${symptom} ${prescription}`, 96));
+    const out = [];
+    const all = new Set([...trigSet, ...bodySet]);
+    for (const gram of all) {
+        out.push({ gram, inTrigger: trigSet.has(gram) ? 1 : 0 });
+    }
+    return out;
+}
+/** Sync the additive `cjk_bigrams` inverted index for a single rule. */
+export function syncCjkBigrams(db, ruleId, trigger, symptom, prescription, status) {
+    try {
+        db.prepare('DELETE FROM cjk_bigrams WHERE rule_id = ?').run(ruleId);
+        if (status !== 'active')
+            return;
+        const grams = collectRuleBigrams(trigger, symptom, prescription);
+        if (grams.length === 0)
+            return;
+        const ins = db.prepare('INSERT OR REPLACE INTO cjk_bigrams (gram, rule_id, in_trigger) VALUES (?, ?, ?)');
+        for (const g of grams)
+            ins.run(g.gram, ruleId, g.inTrigger);
+    }
+    catch {
+        // Non-fatal on legacy DBs before additive migration.
+    }
+}
+/** Rebuild the additive `cjk_bigrams` inverted index for all active rules. */
+export function rebuildCjkBigrams(db) {
+    let count = 0;
+    try {
+        const rows = db
+            .prepare("SELECT id, trigger_pattern, symptom, prescription FROM antibodies WHERE status = 'active'")
+            .all();
+        db.prepare('DELETE FROM cjk_bigrams').run();
+        const ins = db.prepare('INSERT OR REPLACE INTO cjk_bigrams (gram, rule_id, in_trigger) VALUES (?, ?, ?)');
+        for (const r of rows) {
+            for (const g of collectRuleBigrams(r.trigger_pattern, r.symptom, r.prescription)) {
+                ins.run(g.gram, r.id, g.inTrigger);
+                count += 1;
+            }
+        }
+    }
+    catch {
+        // Ignore on read-only or legacy DBs.
+    }
+    return count;
+}
 /** Prescriptions at or above this similarity are the same rule. */
 export const MERGE_THRESHOLD = 0.7;
 /** Escape a token for a bound LIKE value (the pattern part is constant). */
@@ -27,20 +116,67 @@ function escapeLike(token) {
     return token.replace(/[\\%_]/g, '\\$&');
 }
 function findMergeCandidates(db, trigger, projectScope) {
+    const exactRow = db
+        .prepare(`SELECT id, trigger_pattern, prescription, symptom, project_scope FROM antibodies
+        WHERE status = 'active' AND project_scope = ? AND trigger_pattern = ?
+        LIMIT 1`)
+        .get(projectScope, trigger);
+    const out = exactRow ? [exactRow] : [];
+    const seen = new Set(out.map((r) => r.id));
+    // V4.2 O(log N) fast path: use FTS5 trigram MATCH instead of 8 full-table
+    // LIKE '%token%' scans (cuts 10k-rule indexing from ~30s O(N^2) to sub-2s).
+    const ftsQuery = buildFtsQuery(trigger);
+    if (ftsQuery) {
+        try {
+            const ftsRows = db
+                .prepare(`SELECT a.id, a.trigger_pattern, a.prescription, a.symptom, a.project_scope
+             FROM antibodies_fts f
+             JOIN antibodies a ON a.id = f.rowid
+            WHERE antibodies_fts MATCH ?
+              AND a.status = 'active'
+              AND a.project_scope = ?
+            ORDER BY bm25(antibodies_fts)
+            LIMIT 25`)
+                .all(ftsQuery, projectScope);
+            for (const r of ftsRows) {
+                if (!seen.has(r.id)) {
+                    seen.add(r.id);
+                    out.push(r);
+                    if (out.length >= 25)
+                        return out;
+                }
+            }
+            return out;
+        }
+        catch {
+            // Fall through to LIKE for malformed queries.
+        }
+    }
     const tokens = tokenize(trigger, 8);
-    const clauses = ['trigger_pattern = ?'];
-    const params = [trigger];
+    if (tokens.length === 0)
+        return out;
+    const clauses = [];
+    const params = [];
     for (const token of tokens) {
         clauses.push("trigger_pattern LIKE ? ESCAPE '\\'");
         params.push(`%${escapeLike(token)}%`);
     }
-    return db
+    const fallbackRows = db
         .prepare(`SELECT id, trigger_pattern, prescription, symptom, project_scope FROM antibodies
         WHERE status = 'active'
           AND project_scope = ?
           AND (${clauses.join(' OR ')})
         LIMIT 25`)
         .all(projectScope, ...params);
+    for (const r of fallbackRows) {
+        if (!seen.has(r.id)) {
+            seen.add(r.id);
+            out.push(r);
+            if (out.length >= 25)
+                break;
+        }
+    }
+    return out;
 }
 /**
  * Union the incoming trigger into the stored one, keeping every recall path
@@ -194,10 +330,14 @@ export function insertAntibody(db, ab, options = {}) {
         const nextScope = exact.project_scope === '*' || effectiveScope === '*' ? '*' : exact.project_scope;
         if (merged) {
             db.prepare('UPDATE antibodies SET trigger_pattern = ?, project_scope = ?, hit_count = hit_count + 1, updated_at = ? WHERE id = ?').run(merged, nextScope, now, exact.id);
+            const cur = getAntibodyById(db, exact.id);
+            if (cur)
+                syncCjkBigrams(db, exact.id, cur.trigger_pattern, cur.symptom, cur.prescription, cur.status);
         }
         else {
             db.prepare('UPDATE antibodies SET project_scope = ?, hit_count = hit_count + 1, updated_at = ? WHERE id = ?').run(nextScope, now, exact.id);
         }
+        bumpRulesEpoch(db);
         return exact.id;
     }
     // 2. Near-duplicate: overlapping trigger, similar prescription.
@@ -220,6 +360,10 @@ export function insertAntibody(db, ab, options = {}) {
                 const mergedTrigger = mergeTriggers(candidate.trigger_pattern, trigger);
                 db.prepare('UPDATE antibodies SET trigger_pattern = ?, hit_count = hit_count + 1, updated_at = ? WHERE id = ?').run(mergedTrigger ?? candidate.trigger_pattern, now, candidate.id);
             }
+            const cur = getAntibodyById(db, candidate.id);
+            if (cur)
+                syncCjkBigrams(db, candidate.id, cur.trigger_pattern, cur.symptom, cur.prescription, cur.status);
+            bumpRulesEpoch(db);
             return candidate.id;
         }
     }
@@ -231,6 +375,8 @@ export function insertAntibody(db, ab, options = {}) {
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
         .run(trigger, symptom, prescription, initialStatus, ab.tool_name ?? null, toRepairJson(ab.repair_path), ab.prescription_source ?? (options.fromLlm ? 'llm' : options.humanHint ? 'human' : ''), ab.origin ?? '', ab.env_fingerprint ?? '', effectiveScope, qualityGrade, rubricScore, rootCause, retireReason, now, now);
     const newId = Number(info.lastInsertRowid);
+    syncCjkBigrams(db, newId, trigger, symptom, prescription, initialStatus);
+    bumpRulesEpoch(db);
     if (ab.env_fingerprint) {
         db.prepare(`UPDATE antibodies
           SET status = 'retired', retire_reason = 'superseded_by_env_upgrade', updated_at = ?
@@ -280,31 +426,76 @@ export function findMatches(db, text, limit, projectScope = '*') {
     if (bigrams.length === 0)
         return rows.slice(0, limit);
     try {
-        const clause = '(trigger_pattern LIKE ? OR symptom LIKE ? OR prescription LIKE ?)';
-        const where = bigrams.map(() => clause).join(' OR ');
-        const params = [];
-        for (const gram of bigrams) {
-            const needle = `%${gram}%`;
-            params.push(needle, needle, needle);
+        // V4.2 selective B-tree fast path: exclude ultra-high-DF stop-grams (>300 rows)
+        // so GROUP BY / ORDER BY never materialize 10,000-row temp B-trees.
+        let scored = null;
+        try {
+            const idxHasRows = db.prepare('SELECT 1 FROM cjk_bigrams LIMIT 1').get();
+            if (idxHasRows) {
+                const placeholders = bigrams.map(() => '?').join(',');
+                const dfRows = db
+                    .prepare(`SELECT gram, COUNT(*) AS df FROM cjk_bigrams
+              WHERE gram IN (${placeholders})
+              GROUP BY gram`)
+                    .all(...bigrams);
+                const selectiveGrams = dfRows.filter((r) => r.df <= 300).map((r) => r.gram);
+                if (selectiveGrams.length === 0) {
+                    scored = [];
+                }
+                else {
+                    const selPh = selectiveGrams.map(() => '?').join(',');
+                    const idxRows = db
+                        .prepare(`SELECT a.*,
+                      SUM(CASE WHEN b.in_trigger = 1 THEN 2 ELSE 1 END) AS bigram_score
+                 FROM cjk_bigrams b
+                 JOIN antibodies a ON a.id = b.rule_id
+                WHERE b.gram IN (${selPh})
+                  AND a.status = 'active'
+                  AND ${scopeFilter}
+                GROUP BY a.id
+                ORDER BY bigram_score DESC, a.hit_count DESC, a.created_at DESC
+                LIMIT 24`)
+                        .all(...selectiveGrams, projectScope, projectScope);
+                    scored = idxRows
+                        .map((raw) => ({
+                        row: rowToAntibody(raw),
+                        score: Number(raw.bigram_score ?? 0),
+                    }))
+                        .filter((entry) => !seen.has(entry.row.id) && entry.score >= 1);
+                }
+            }
         }
-        const rawCandidates = db
-            .prepare(`SELECT * FROM antibodies a
-          WHERE a.status = 'active'
-            AND ${scopeFilter}
-            AND (${where})
-          ORDER BY a.hit_count DESC, a.created_at DESC
-          LIMIT 24`)
-            .all(projectScope, projectScope, ...params);
-        const candidates = rawCandidates.map(rowToAntibody);
-        const scored = candidates
-            .filter((row) => !seen.has(row.id))
-            .map((row) => {
-            const triggerHits = bigrams.filter((gram) => row.trigger_pattern.includes(gram)).length;
-            const bodyHits = bigrams.filter((gram) => `${row.symptom} ${row.prescription}`.includes(gram)).length;
-            return { row, score: triggerHits * 2 + bodyHits };
-        })
-            .filter((entry) => entry.score >= 1)
-            .sort((a, b) => b.score - a.score || b.row.hit_count - a.row.hit_count);
+        catch {
+            scored = null;
+        }
+        if (scored === null) {
+            // Fallback for legacy DBs before `cjk_bigrams` backfill.
+            const clause = '(trigger_pattern LIKE ? OR symptom LIKE ? OR prescription LIKE ?)';
+            const where = bigrams.map(() => clause).join(' OR ');
+            const params = [];
+            for (const gram of bigrams) {
+                const needle = `%${gram}%`;
+                params.push(needle, needle, needle);
+            }
+            const rawCandidates = db
+                .prepare(`SELECT * FROM antibodies a
+            WHERE a.status = 'active'
+              AND ${scopeFilter}
+              AND (${where})
+            ORDER BY a.hit_count DESC, a.created_at DESC
+            LIMIT 24`)
+                .all(projectScope, projectScope, ...params);
+            const candidates = rawCandidates.map(rowToAntibody);
+            scored = candidates
+                .filter((row) => !seen.has(row.id))
+                .map((row) => {
+                const triggerHits = bigrams.filter((gram) => row.trigger_pattern.includes(gram)).length;
+                const bodyHits = bigrams.filter((gram) => `${row.symptom} ${row.prescription}`.includes(gram)).length;
+                return { row, score: triggerHits * 2 + bodyHits };
+            })
+                .filter((entry) => entry.score >= 1)
+                .sort((a, b) => b.score - a.score || b.row.hit_count - a.row.hit_count);
+        }
         if (scored.length > 0) {
             const freeSlots = Math.max(0, limit - rows.length);
             if (freeSlots >= scored.length) {
@@ -361,7 +552,15 @@ export function removeAntibody(db, id) {
         db.prepare('DELETE FROM seed_packs WHERE rule_id = ?').run(id);
         // Keep delivery_receipts append-only so deleting an old antibody never
         // invalidates middle links of the SHA-256 verification chain.
+        try {
+            db.prepare('DELETE FROM cjk_bigrams WHERE rule_id = ?').run(id);
+        }
+        catch {
+            // ignore on legacy DBs
+        }
         removed = Number(db.prepare('DELETE FROM antibodies WHERE id = ?').run(id).changes) > 0;
+        if (removed)
+            bumpRulesEpoch(db);
         db.exec('COMMIT');
     }
     catch (error) {
@@ -376,18 +575,42 @@ export function setAntibodyStatus(db, id, status, retireReason) {
         const info = db
             .prepare('UPDATE antibodies SET status = ?, retire_reason = ?, updated_at = ? WHERE id = ?')
             .run(status, retireReason, now, id);
-        return Number(info.changes) > 0;
+        const changed = Number(info.changes) > 0;
+        if (changed) {
+            const cur = getAntibodyById(db, id);
+            if (cur)
+                syncCjkBigrams(db, id, cur.trigger_pattern, cur.symptom, cur.prescription, status);
+            bumpRulesEpoch(db);
+        }
+        return changed;
     }
     if (status === 'active') {
         const info = db
             .prepare("UPDATE antibodies SET status = 'active', retire_reason = '', updated_at = ? WHERE id = ?")
             .run(now, id);
-        return Number(info.changes) > 0;
+        const changed = Number(info.changes) > 0;
+        if (changed) {
+            const cur = getAntibodyById(db, id);
+            if (cur)
+                syncCjkBigrams(db, id, cur.trigger_pattern, cur.symptom, cur.prescription, 'active');
+            bumpRulesEpoch(db);
+        }
+        return changed;
     }
     const info = db
         .prepare('UPDATE antibodies SET status = ?, updated_at = ? WHERE id = ?')
         .run(status, now, id);
-    return Number(info.changes) > 0;
+    const changed = Number(info.changes) > 0;
+    if (changed) {
+        try {
+            db.prepare('DELETE FROM cjk_bigrams WHERE rule_id = ?').run(id);
+        }
+        catch {
+            // ignore on legacy DBs
+        }
+        bumpRulesEpoch(db);
+    }
+    return changed;
 }
 /**
  * Red-3 Triaged Anti-Rot: classifies post-injection failure before penalizing
@@ -502,7 +725,14 @@ export function setPrescription(db, id, prescription, source) {
               updated_at = ?
         WHERE id = ?`)
         .run(clean, source, grade, nextGrade?.score ?? 85, grade, Date.now(), id);
-    return Number(info.changes) > 0;
+    const changed = Number(info.changes) > 0;
+    if (changed) {
+        const cur = getAntibodyById(db, id);
+        if (cur)
+            syncCjkBigrams(db, id, cur.trigger_pattern, cur.symptom, cur.prescription, cur.status);
+        bumpRulesEpoch(db);
+    }
+    return changed;
 }
 export function consolidateAntibodies(db, keepId, input) {
     const tx = db.prepare('BEGIN');

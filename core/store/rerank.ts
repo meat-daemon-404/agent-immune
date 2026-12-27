@@ -6,6 +6,7 @@
  */
 import type { Antibody } from '../types.js';
 import { lexicalTriggerAffinity, prepareLexicalQuery } from '../retrieval.js';
+import { effectiveReliabilityFactor } from './antibodies.js';
 
 export interface RerankOptions {
   /** The current prompt or tool input, used to detect path affinity. */
@@ -82,6 +83,13 @@ export function rerank(candidates: Antibody[], opts: RerankOptions): Antibody[] 
     if (isShared) score *= 0.85;
     const stamp = antibody.updated_at || antibody.created_at || now;
     score *= timeDecay(now - stamp);
+    // V4.2 anti-rot: demote high-hit rules with elevated failure or ignore rates
+    // so noisy rules can no longer stay permanently on top via inflated hit_count.
+    score *= effectiveReliabilityFactor(
+      antibody.hit_count ?? 0,
+      antibody.fail_count ?? 0,
+      antibody.ignored_count ?? 0,
+    );
     return { antibody, score };
   });
 
