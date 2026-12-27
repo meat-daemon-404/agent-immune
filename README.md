@@ -1,7 +1,7 @@
 # agent-immune (`dsh-immune-system`)
 
 [![npm version](https://img.shields.io/npm/v/dsh-immune-system?color=00b894&logo=npm)](https://www.npmjs.com/package/dsh-immune-system)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![License: MITNC-1.1](https://img.shields.io/badge/License-MITNC--1.1-orange.svg)](LICENSE)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178C6?logo=typescript&logoColor=white)](https://github.com/meat-daemon-404/agent-immune)
 [![Tests](https://img.shields.io/badge/Tests-node%3Atest-3178C6)](https://github.com/meat-daemon-404/agent-immune/tree/main/test)
 
@@ -86,4 +86,4 @@ npm test
 
 ## License
 
-[MIT](LICENSE)
+[MITNC-1.1 (MIT + No Capture)](LICENSE) — source-available license (`LicenseRef-MITNC-1.1`, not OSI open source). Independent users remain free to run this project with any AI tool (including Claude Code). Earlier releases published under MIT remain under MIT.

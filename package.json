@@ -4,7 +4,7 @@
   "private": false,
   "description": "Self-evolving pitfall immunity engine, Pre-Flight Blast-Radius Guard, Declarative Vaccine Lockfile, Swarm Federation, MCP server, and Node.js/TypeScript SDK for coding agents (Claude Code, Cursor, Codex, Windsurf, Cline, Zed, Copilot, Continue, Goose, Roo Code, Kiro, Gemini CLI, Aider, OpenCode, Antigravity, ZCode, DSH). Zero runtime dependencies.",
   "type": "module",
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "author": "meat-daemon-404",
   "repository": {
     "type": "git",
