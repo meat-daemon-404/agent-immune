@@ -1,7 +1,7 @@
 # agent-immune (`dsh-immune-system`)
 
 [![npm version](https://img.shields.io/npm/v/dsh-immune-system?color=00b894&logo=npm)](https://www.npmjs.com/package/dsh-immune-system)
-[![License: MITNC-1.1](https://img.shields.io/badge/License-MITNC--1.1-orange.svg)](LICENSE)
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-orange.svg)](LICENSE)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178C6?logo=typescript&logoColor=white)](https://github.com/meat-daemon-404/agent-immune)
 [![Tests](https://img.shields.io/badge/Tests-node%3Atest-3178C6)](https://github.com/meat-daemon-404/agent-immune/tree/main/test)
 
@@ -86,4 +86,4 @@ npm test
 
 ## 许可证
 
-[MITNC-1.1（MIT + No Capture）](LICENSE) —— 源代码可用许可证（`LicenseRef-MITNC-1.1`，非 OSI 开源协议）。独立用户依然可以搭配任意 AI 工具（包括 Claude Code）正常使用；此前已按 MIT 发布的旧版本仍按 MIT 算。
+[MITNC-1.0（MIT + NO CLAUDE）](LICENSE) —— 源代码可用许可证（`LicenseRef-MITNC-1.0`，非 OSI 开源协议）。此前已按 MIT 发布的旧版本仍按 MIT 算。
