@@ -5,7 +5,7 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178C6?logo=typescript&logoColor=white)](https://github.com/meat-daemon-404/agent-immune)
 [![Tests](https://img.shields.io/badge/Tests-node%3Atest-3178C6)](https://github.com/meat-daemon-404/agent-immune/tree/main/test)
 
-[English](README.md) | [简体中文](README.zh-CN.md) | [GalGame?](https://meat-daemon-404.github.io/agent-immune/)
+[English](README.md) | [简体中文](README.zh-CN.md) | [别点(真能玩)](https://meat-daemon-404.github.io/agent-immune/)
 
 > **Self-Evolving Pitfall Immunity & Pre-Flight Blast-Radius Guard for Coding Agents** — Capture every `failed → fixed` tool execution episode, distil it into a reusable **antibody** stored in local `SQLite + FTS5`, enforce deterministic 0–100 blast-radius pre-flight guards (`immune guard`), compile git-committable `.immune/vaccine.lock.json` DNA lockfiles (`immune vaccinate`), and federate cross-project swarm memory (`immune federate`).
 
