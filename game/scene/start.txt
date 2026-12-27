@@ -1,0 +1,95 @@
+; agent-immune 终极猎奇版 —— 《我在 GitHub 急诊科靠生吞报错成神》
+; 全部版本号、PR、Issue #4 与提交数均来自真实仓库 meat-daemon-404/agent-immune
+
+bgm:bgm-archive.ogg;
+changeBg:background-archive.png;
+intro:我在 GitHub 急诊科靠生吞报错成神|agent-immune 赛博发癫编年史;
+
+say:凌晨四点，键盘冒出紫色的烟。你推开 GitHub 的铁门，空气里弥漫着冰美式、焦糊电阻，和一股新鲜报错的铁锈味。 -clear -v_001_narrator.wav;
+changeFigure:character-guide-normal.png -transform={"position":{"x":-8.697,"y":326.35},"scale":{"x":1.538,"y":1.538}};
+agentimmune:停！不许动！欢迎来到赛博三甲医院 SQLite 胃袋科！我是你体内变异出来的抗体萝莉，agentimmune！ -v_002_agentimmune.wav;
+agentimmune:别人家的仓库存文档，我们家专吃惨剧！每一次终端炸裂，我都当场把它剁成刺身，蘸着 FTS5 胃酸咽下去，再反刍出一枚热腾腾的免疫抗体！ -v_003_agentimmune.wav;
+agentimmune:目前胃容量战绩：73 个 Release，218 次提交，19 个 Issue 和 PR。至于睡觉？不好意思，本院把睡眠列为违禁品！ -v_004_agentimmune.wav;
+
+meatdaemon404:呜哇啊啊——护士！给我续两升冰美式！我刚才梦见 TypeScript 报错长出了腿，正追着我满屋子跑！ -v_005_meatdaemon404.wav;
+agentimmune:醒醒大叔！2026年11月5日你建仓才第二天，就插着输液管一口气连飙 v0\.5\.2、v0\.6\.0、v0\.7\.0、v0\.8\.0、v0\.9\.0 五个版本！ -v_006_agentimmune.wav;
+say:心电图发出一声凄厉的电子音，随后直接拧成了麻花，凭空吐出一块本地仪表盘、一页原生 DSH 设置标签，还有一座发出绿光的 MCP 祭坛。 -clear -v_007_narrator.wav;
+meatdaemon404:区区一个宿主哪够我啃的！我要把全宇宙的 AI 全拽进我的抗体火锅里涮一遍！ -v_008_meatdaemon404.wav;
+agentimmune:好啊好啊，然后 11月7日你在 Issue #1 豪言什么 adapter 天生小巧，结果回头就在 Issue #2 抓到自己中英文 README 左右脑互搏。好惨一只肝帝哦！ -v_009_agentimmune.wav;
+
+say:2026年11月10日，子夜。急诊科天花板突然裂开，警报声把墙皮都震掉了。 -clear -v_010_narrator.wav;
+changeBg:background-community.png;
+changeFigure:character-guide-normal.png -transform={"position":{"x":-8.697,"y":326.35},"scale":{"x":1.538,"y":1.538}};
+agentimmune:重大医疗事故！病人突然拔掉输液管，强行宣布实施变性……不是，更名手术！v1\.0\.56 把 dsh-immune-system 改名叫 agent-immune！ -v_011_agentimmune.wav;
+meatdaemon404:听着！名字可以换，但 npm 包名绝对不准动！谁敢动我老用户的更新通道，我就把他的键盘键帽全抠下来煮汤喝！ -v_012_meatdaemon404.wav;
+agentimmune:于是 24 处仓库链接连夜换脸，骨髓里的包名死守不变，当天还顺手甩出 v1\.0\.53 到 v1\.0\.58 六连发。大叔，你的肝脏已经快进化成显卡散热鳍片了！ -v_013_agentimmune.wav;
+
+dependabotbot:叮咚——亲亲您好！您的半夜夺命升级外卖已送达！PR #5 要把 actions/checkout 从 4 轰到 7，PR #7 要把 TypeScript 直接塞进 7\.0\.2 哦！不签收我就站你床头念依赖树！ -v_014_dependabotbot.wav;
+meatdaemon404:啊——快拿大蒜把这只绿头发机器人赶出去！门口飘进来一股比她更可怕的杀气！ -v_015_meatdaemon404.wav;
+
+say:室温骤降二十度。2026年11月13日，维度裂缝中缓缓降落一位戴着无框眼镜的神秘法医——社区访客 senxppp，携 Issue #4 登门解剖。 -clear -v_016_narrator.wav;
+changeBg:background-archive.png;
+changeFigure:character-guide-normal.png -transform={"position":{"x":-8.697,"y":326.35},"scale":{"x":1.538,"y":1.538}};
+senxppp:各位观众晚上好。本台通报一起严重排异反应：在 DSH 0\.2\.2-rc\.3 的 Windows x64 病床上，插件每次试图注入抗体，都会被当场拒收。 -v_017_senxppp.wav;
+senxppp:报错原文为：format v4 message requires a producer-owned source kind。 -v_018_senxppp.wav;
+agentimmune:呜呜……我刚吞进去的抗体全吐出来了，当场社死！ -v_019_agentimmune.wav;
+senxppp:请保持安静。经本庭剖开 dsh/src/dsh-adapter\.ts 第 483 至 491 行，发现被告把 source kind 误写为通用野词 plugin，绕过了迁移器。 -v_020_senxppp.wav;
+senxppp:只需手术刀微调一行为 plugin\:dsh-immune-system。本法医已顺手在本地缝合完毕，验证存活。 -v_021_senxppp.wav;
+meatdaemon404:苍天啊大地啊！这是哪个星球飞来的活菩萨！报 Bug 自带 X 光片、自带诊断书、自带缝合线、还自带术后复查报告！ -v_022_meatdaemon404.wav;
+
+say:空间开始扭曲，两条极其离谱的时间线同时浮现。来访者，伸手扯断其中一根吧！ -clear -v_023_narrator.wav;
+choose:扯断红线：围观缝合复活与 13 宿主吞噬计划:branch_issue4|扯断蓝线：直击 v3\.0 到 v4\.1 的防爆颈环大暴走:branch_guard;
+
+label:branch_issue4;
+changeBg:background-community.png;
+changeFigure:character-guide-normal.png -transform={"position":{"x":-8.697,"y":326.35},"scale":{"x":1.538,"y":1.538}};
+meatdaemon404:11月19日！圣旨落下！我把修复连同 test/dsh\.test\.mjs 回归锁链一起焊死在骨架里，从此谁再叫通用 plugin 我咬谁！ -v_024_meatdaemon404.wav;
+senxppp:非常体面。本台对此次抢救表示满意。 -v_025_senxppp.wav;
+agentimmune:接着你的胃口彻底失控！v1\.1\.8 咬下 Antigravity，v1\.2\.0 给全身涂满脱敏涂料，11月18日 v2\.3\.0 直接张开血盆大口——我要同时寄生 13 个 Agent 宿主生态！ -v_026_agentimmune.wav;
+agentimmune:还长出了 Explainable Recall Simulator 复眼，谁敢问「你为啥又把那条陈年老坑吐出来了」，我就把双语概念图和得分公式糊他脸上！ -v_027_agentimmune.wav;
+dependabotbot:叮咚——本外卖员的 PR #5 到 PR #9 也全部结案啦！别忘了点亮小星星哦，不然今晚继续敲门！ -v_028_dependabotbot.wav;
+jumpLabel:merge_act;
+
+label:branch_guard;
+changeBg:background-archive.png;
+changeFigure:character-guide-normal.png -transform={"position":{"x":-8.697,"y":326.35},"scale":{"x":1.538,"y":1.538}};
+agentimmune:欢迎堕入 2026年11月21日的畸变纪元！这一天仓库像磕了过期的内存条，一口气连跳四个大版本！ -v_029_agentimmune.wav;
+meatdaemon404:等 Agent 炸完再写日记太窝囊了！我要给每一个敲命令的爪子戴上通电防爆颈环！ -v_030_meatdaemon404.wav;
+agentimmune:于是 v3\.0\.1 唤醒了 Deterministic Pre-Flight Guard！强删根目录、DROP TABLE、强推 main、往代码里塞密钥，刚抬手就先吃一发 0 到 100 的爆炸半径雷击！ -v_031_agentimmune.wav;
+agentimmune:还有救的强行掰直，比如把危险强推扭成「force-with-lease」；没救的直接当场超度！ -v_032_agentimmune.wav;
+meatdaemon404:还不够变态！我把全村老病历烧录成 \.immune/vaccine\.lock\.json，贴上 SHA-256 符咒塞进 Git，新来的实习生克隆完第一秒就抗体满级！ -v_033_meatdaemon404.wav;
+agentimmune:再挂上 7 宿主 Swarm Federation 贝叶斯脑联网和 v3\.1\.0 的 26 把 MCP 手术刀——大叔，你这已经不是开源项目，是赛博邪教版的疾控中心了！ -v_034_agentimmune.wav;
+jumpLabel:merge_act;
+
+label:merge_act;
+changeBg:background-archive.png;
+changeFigure:character-guide-normal.png -transform={"position":{"x":-8.697,"y":326.35},"scale":{"x":1.538,"y":1.538}};
+say:两股扭曲的时间线在 2026年11月21日午夜迎头相撞。v4\.0\.0 与 v4\.1\.0 撕开天空降临。 -clear -v_035_narrator.wav;
+agentimmune:v4\.0\.0 刚掏出亚毫秒 Hot Path 和 MCP v4 准备开香槟，v4\.1\.0 拎着四十米大砍刀就杀进了安全漏洞堆！ -v_036_agentimmune.wav;
+meatdaemon404:这帮坏蛋太阴间了！居然在无害的 echo ok 尾巴上偷偷缝了个 psql DROP TABLE，还在删 dist 时夹带一整座根目录偷渡出境！ -v_037_meatdaemon404.wav;
+agentimmune:所以 core/guard\.ts 直接拔出引号感知的 splitShellSegments，把所有连体怪命令一刀刀切回细胞状态，顺手把密钥扫描电筒照到了 64 KiB 远！ -v_038_agentimmune.wav;
+
+say:风暴骤停，日历翻到十二月。整个病房突然陷入了一种诡异到极点的祥和——肝帝居然开始搞绣花了。 -clear -v_039_narrator.wav;
+changeBg:background-community.png;
+changeFigure:character-guide-normal.png -transform={"position":{"x":-8.697,"y":326.35},"scale":{"x":1.538,"y":1.538}};
+agentimmune:围观 PR #10 到 #19 吧，画风堪比给蚂蚁雕花：PR #11 护住手写笔记不被吞掉，PR #13 修 Zsh 补全，PR #14 死保 CRLF 换行，PR #15 遇到非 UTF-8 文件还会鞠躬绕道。 -v_040_agentimmune.wav;
+agentimmune:直到今天 2026年12月27日，PR #17、#18、#19 仍在念同一道紧箍咒：落盘之前，先把参数搜身三遍！ -v_041_agentimmune.wav;
+meatdaemon404:废话！再厉害的赛博妖怪，要是一不留神把用户辛辛苦苦写的文件啃坏了，那是要被挂在 Issue 墙上鞭尸的！ -v_042_meatdaemon404.wav;
+
+say:急诊科即将熄灯。请选择你的变异结局。 -clear -v_043_narrator.wav;
+choose:合体飞升结局（赛博肝帝成仙）:ending_warm|永久留院结局（急诊科无尽轮班）:ending_cool;
+
+label:ending_warm;
+agentimmune:今夜，致敬靠冰美式续命的 meatdaemon404，致敬隔空主刀的法医 senxppp，也致敬风雨无阻催签收的 dependabotbot！ -v_044_agentimmune.wav;
+agentimmune:愿你的分支永不被强推，愿你的报错永不复发，愿你今晚……至少睡够四个小时吧，求你了！ -v_045_agentimmune.wav;
+jumpLabel:final_end;
+
+label:ending_cool;
+agentimmune:留院须知三条：报错都是生鱼片，召回全靠透明胃镜，危险命令在按下回车前就已经社死。 -v_046_agentimmune.wav;
+agentimmune:只要地球上还有一只 Agent 在手滑敲终端，这座 SQLite + FTS5 赛博急诊科，就永远不会熄灯！ -v_047_agentimmune.wav;
+jumpLabel:final_end;
+
+label:final_end;
+changeFigure:none;
+say:全剧终。你的理智值已扣除 99 点。本片由 Repo2Gal 依据 meat-daemon-404/agent-immune 真实历史连夜榨汁压制。 -clear -v_048_narrator.wav;
+end;
