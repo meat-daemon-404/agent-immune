@@ -118,31 +118,41 @@ export function cmdLearn(store: ImmuneStore, args: string[]): number {
   return 0;
 }
 
-export function cmdForget(store: ImmuneStore, args: string[]): number {
-  if (args.includes('--last')) {
-    const id = store.forgetLast();
-    process.stdout.write(id === null ? `${strings().notFound}\n` : `${strings().forgot} #${id}.\n`);
-    return 0;
-  }
-  if (args.includes('--prune') || args.includes('--purge')) {
-    const purge = args.includes('--purge');
-    const window = 14 * 24 * 60 * 60 * 1000;
-    const changed = purge ? store.pruneZombies(window) : store.retireZombies(window);
-    const label = purge ? strings().purged : strings().pruned;
-    process.stdout.write(
-      changed.length === 0
-        ? `${strings().noZombies}\n`
-        : `${label} ${changed.length}: ${changed.map((n) => `#${n}`).join(' ')}\n`,
-    );
-    return 0;
-  }
-  const id = Number(args[0]);
-  if (!Number.isFinite(id)) {
+export function cmdForget(args: string[]): number {
+  const arg = args[0] ?? '';
+  const id = arg.length > 0 && !/[^0-9]/.test(arg) ? Number(arg) : NaN;
+  const namedAction = arg === '--last' || arg === '--prune' || arg === '--purge';
+  // Validate before opening the store. Never interpret an extra flag as consent
+  // to a different (potentially broader) destructive operation.
+  if (args.length !== 1 || (!namedAction && (!Number.isSafeInteger(id) || id <= 0))) {
     process.stderr.write('usage: immune forget <id> | --last | --prune | --purge\n');
     return 2;
   }
-  process.stdout.write(store.remove(id) ? `${strings().forgot} #${id}.\n` : `${strings().notFound} #${id}.\n`);
-  return 0;
+
+  const store = new ImmuneStore();
+  try {
+    if (arg === '--last') {
+      const removed = store.forgetLast();
+      process.stdout.write(removed === null ? `${strings().notFound}\n` : `${strings().forgot} #${removed}.\n`);
+      return 0;
+    }
+    if (arg === '--prune' || arg === '--purge') {
+      const purge = arg === '--purge';
+      const window = 14 * 24 * 60 * 60 * 1000;
+      const changed = purge ? store.pruneZombies(window) : store.retireZombies(window);
+      const label = purge ? strings().purged : strings().pruned;
+      process.stdout.write(
+        changed.length === 0
+          ? `${strings().noZombies}\n`
+          : `${label} ${changed.length}: ${changed.map((n) => `#${n}`).join(' ')}\n`,
+      );
+      return 0;
+    }
+    process.stdout.write(store.remove(id) ? `${strings().forgot} #${id}.\n` : `${strings().notFound} #${id}.\n`);
+    return 0;
+  } finally {
+    store.close();
+  }
 }
 
 export function cmdExport(store: ImmuneStore, args: string[]): number {

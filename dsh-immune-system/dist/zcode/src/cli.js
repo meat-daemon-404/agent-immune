@@ -61,6 +61,8 @@ function main(argv) {
         return cmdSyncDoc(args);
     if (command === 'vaccinate')
         return cmdVaccinate(args);
+    if (command === 'forget')
+        return cmdForget(args);
     if (command === 'ui')
         return cmdUi(args);
     if (command === 'ci-check')
@@ -78,8 +80,6 @@ function main(argv) {
                 return cmdExplain(store, args);
             case 'learn':
                 return cmdLearn(store, args);
-            case 'forget':
-                return cmdForget(store, args);
             case 'prune':
                 store.pruneStale();
                 process.stdout.write('Pruned stale pending failures and injection records.\n');
