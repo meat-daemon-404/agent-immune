@@ -100,6 +100,7 @@ function main(argv: string[]): number {
   if (command === 'completions') return cmdCompletions(args);
   if (command === 'sync-doc') return cmdSyncDoc(args);
   if (command === 'vaccinate') return cmdVaccinate(args);
+  if (command === 'forget') return cmdForget(args);
   if (command === 'ui') return cmdUi(args);
   if (command === 'ci-check') return cmdCiCheck(args);
   if (command === 'doctor') return cmdDoctor(args);
@@ -115,8 +116,6 @@ function main(argv: string[]): number {
         return cmdExplain(store, args);
       case 'learn':
         return cmdLearn(store, args);
-      case 'forget':
-        return cmdForget(store, args);
       case 'prune':
         store.pruneStale();
         process.stdout.write('Pruned stale pending failures and injection records.\n');
