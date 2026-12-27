@@ -144,6 +144,45 @@ export function listRecentJobs(db: DatabaseSync, limit = 500): DistillJob[] {
   return rows;
 }
 
+/** Fixed elapsed-week window shared by the two evolution chart series. */
+export const EVOLUTION_WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+export const EVOLUTION_WEEKS = 8;
+
+/**
+ * Completed jobs in the eight evolution weeks, oldest first. Aggregate only the
+ * requested window against the existing (status, created_at) index instead
+ * of retrieving a sample of jobs (and their traces). One statement observes
+ * a single snapshot; buckets use elapsed time, not calendar weeks.
+ */
+export function countCompletedJobWeeks(
+  db: DatabaseSync,
+  now: number,
+): number[] {
+  const counts = new Array<number>(EVOLUTION_WEEKS).fill(0);
+  if (!Number.isFinite(now)) return counts;
+  const rows = db.prepare(
+    `WITH RECURSIVE buckets(age_bucket) AS (
+       VALUES (0)
+       UNION ALL SELECT age_bucket + 1 FROM buckets WHERE age_bucket + 1 < ?
+     )
+     SELECT age_bucket, (
+       SELECT COUNT(*) FROM distill_jobs
+       WHERE status = 'done'
+         AND created_at > ? - (age_bucket + 1) * ?
+         AND created_at <= ? - age_bucket * ?
+     ) AS n FROM buckets`,
+  ).all(EVOLUTION_WEEKS, now, EVOLUTION_WEEK_MS, now, EVOLUTION_WEEK_MS) as Array<{
+    age_bucket: number;
+    n: number;
+  }>;
+  for (const row of rows) {
+    if (row.age_bucket >= 0 && row.age_bucket < EVOLUTION_WEEKS) {
+      counts[EVOLUTION_WEEKS - 1 - row.age_bucket] = row.n;
+    }
+  }
+  return counts;
+}
+
 /**
  * How long a 'running' claim may be silent before another drain may take it.
  *

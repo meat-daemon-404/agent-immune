@@ -114,6 +114,7 @@ import {
 import {
   claimJob,
   claimJobs,
+  countCompletedJobWeeks,
   enqueueJob,
   finishJob,
   listRecentJobs,
@@ -846,6 +847,11 @@ export class ImmuneStore {
   /** Newest jobs for telemetry (ROADMAP 3.3); read-only. */
   listJobs(limit = 500): DistillJob[] {
     return listRecentJobs(this.db, limit);
+  }
+
+  /** @internal Read-only counts for the fixed evolution window (ROADMAP 3.3). */
+  completedJobWeeks(now: number): number[] {
+    return countCompletedJobWeeks(this.db, now);
   }
 
   /** Claim up to `count` pending jobs, for batch distillation. */

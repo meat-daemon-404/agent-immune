@@ -36,6 +36,16 @@ export declare function claimJobs(db: DatabaseSync, count: number): DistillJob[]
 export declare function finishJob(db: DatabaseSync, id: number, status: 'done' | 'failed' | 'skipped', note?: string): void;
 /** Newest jobs for telemetry (ROADMAP 3.3); read-only. */
 export declare function listRecentJobs(db: DatabaseSync, limit?: number): DistillJob[];
+/** Fixed elapsed-week window shared by the two evolution chart series. */
+export declare const EVOLUTION_WEEK_MS: number;
+export declare const EVOLUTION_WEEKS = 8;
+/**
+ * Completed jobs in the eight evolution weeks, oldest first. Aggregate only the
+ * requested window against the existing (status, created_at) index instead
+ * of retrieving a sample of jobs (and their traces). One statement observes
+ * a single snapshot; buckets use elapsed time, not calendar weeks.
+ */
+export declare function countCompletedJobWeeks(db: DatabaseSync, now: number): number[];
 /**
  * How long a 'running' claim may be silent before another drain may take it.
  *

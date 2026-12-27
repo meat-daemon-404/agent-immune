@@ -243,6 +243,8 @@ export declare class ImmuneStore {
     claimJob(): DistillJob | null;
     /** Newest jobs for telemetry (ROADMAP 3.3); read-only. */
     listJobs(limit?: number): DistillJob[];
+    /** @internal Read-only counts for the fixed evolution window (ROADMAP 3.3). */
+    completedJobWeeks(now: number): number[];
     /** Claim up to `count` pending jobs, for batch distillation. */
     claimJobs(count: number): DistillJob[];
     finishJob(id: number, status: 'done' | 'failed' | 'skipped', note?: string): void;

@@ -186,6 +186,61 @@ test('3.3 the evolution strip renders from data the store can prove', async (t) 
   s.close();
 });
 
+test('3.3 evolution counts all completed jobs in its eight elapsed weeks', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'immune-evolution-'));
+  const dbPath = join(dir, 'immune.sqlite');
+  const s = new ImmuneStore({ dbPath });
+  t.after(() => {
+    s.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+  const { DatabaseSync } = await import('node:sqlite');
+  const { evolutionStats } = await import('../dsh-immune-system/dist/core/ui/query.js');
+  const now = Date.UTC(2026, 10, 1, 9, 30);
+  const week = 7 * 24 * 60 * 60 * 1000;
+  const raw = new DatabaseSync(dbPath);
+  try {
+    const insert = raw.prepare(
+      `INSERT INTO distill_jobs
+         (tool_name, failure_trace, success_trace, status, created_at, updated_at)
+       VALUES ('fixture', 'synthetic', 'synthetic', ?, ?, ?)`,
+    );
+    raw.exec('BEGIN');
+    for (let age = 0; age <= 8; age += 1) {
+      const edge = now - age * week;
+      for (const delta of [-1, 0, 1]) {
+        insert.run('done', edge + delta, now);
+        insert.run('skipped', edge + delta, now);
+        insert.run('failed', edge + delta, now);
+      }
+    }
+    // A fractional stored timestamp just inside the oldest boundary belongs
+    // in that bucket; future, non-finite and malformed times are not evidence.
+    insert.run('done', now - 8 * week + 0.5, now);
+    insert.run('done', now + 0.5, now);
+    insert.run('done', Number.POSITIVE_INFINITY, now);
+    insert.run('done', 'invalid-created-at', now);
+    for (let i = 0; i < 530; i += 1) {
+      insert.run('done', now - 4 * week, now + week);
+    }
+    // More than the old sample cap, newer than older completed jobs in the window.
+    for (let i = 0; i < 520; i += 1) {
+      insert.run('pending', now, now);
+    }
+    raw.exec('COMMIT');
+  } finally {
+    raw.close();
+  }
+  assert.equal(s.listJobs(500).length, 500, 'the recent-jobs API retains its limit');
+  assert.ok(s.listJobs(500).filter((job) => job.status === 'pending').length > 490);
+  const evo = evolutionStats(s, now);
+  assert.deepEqual(evo.episodes, [4, 3, 3, 533, 3, 3, 3, 3]);
+  assert.deepEqual(evo.newRules, Array(8).fill(0));
+  assert.deepEqual(s.completedJobWeeks(now), evo.episodes);
+  // The internal entry point exposes no caller-controlled bucket sizes or counts.
+  assert.deepEqual(s.completedJobWeeks(now, 1, 1e12), evo.episodes);
+});
+
 test('shared view filters by query and oversized bodies return 413', async (t) => {
   const { handle, token, dbPath } = await boot(t);
   const { ImmuneStore: S } = await import('../dsh-immune-system/dist/core/store/index.js');
