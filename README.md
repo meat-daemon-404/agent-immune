@@ -7,7 +7,35 @@
 
 [English](README.md) | [简体中文](README.zh-CN.md) | [别点(真能玩)](https://meat-daemon-404.github.io/agent-immune/)
 
-A local memory layer that stops AI coding agents from making the same mistake twice. When a tool call fails and then gets fixed, it saves the lesson in a local SQLite database and reminds the agent before it hits the same trap again.
+<p align="center">
+  <img src="docs/hero.svg" alt="agent-immune" width="760">
+</p>
+
+## Why it exists
+
+AI coding agents forget the lessons you just paid for. Next session, the same agent runs `git push --force` on `main`, trips over the same Windows path bug, or forgets to read a file before editing it.
+
+**agent-immune** fixes that locally. Every time a tool call fails and then gets fixed, it saves a short lesson (`trigger -> avoid -> do`) in a local SQLite database. Next time the agent is about to hit the same trap, it gets a quiet heads-up—or a safer command rewrite—before the mistake repeats.
+
+No cloud account required. Zero runtime dependencies. Everything runs on your machine.
+
+## How it works
+
+1. **Catch**: watches tool calls for `failed -> fixed` sequences (or catches risky commands before they run).
+2. **Distil**: cleans out secrets, local usernames, and noisy raw dumps, then stores the reusable lesson in SQLite with FTS5 + CJK bigram search.
+3. **Recall & guard**: injects relevant lessons back on future prompts and flags dangerous shell/file actions before execution.
+
+<p align="center">
+  <img src="docs/dashboard.png" alt="agent-immune local dashboard" width="820">
+</p>
+
+## Key features
+
+- **Pitfall memory (`immune recall` / `ui`)**: learns from your real sessions and gives you an offline local dashboard (`127.0.0.1`) to browse, search, or retire rules.
+- **Pre-flight command guard (`immune guard`)**: 12 built-in safety checks covering `rm -rf /`, `git push --force`, `DROP TABLE`, recursive `chmod 777`, hardcoded secrets, and lockfile drift. Set `IMMUNE_GUARD=off|warn|ask|deny`.
+- **Share with your repo (`immune vaccinate`)**: exports verified rules into `.immune/vaccine.lock.json` so teammates and CI agents start with the same lessons on turn 1.
+- **Sync across tools (`immune federate`)**: merges rule libraries from Claude Code, Codex, Cursor, Gemini CLI, ZCode, and DSH on one machine.
+- **MCP ready (`immune mcp`)**: ships 27 tools, 5 live resources, 3 workflow prompts, and 12 starter rule packs (72 curated rules for Git, Docker, SQL migrations, Next.js, Windows shells, Rust, and more).
 
 ## Quick start
 
@@ -19,9 +47,9 @@ immune --help
 immune connect --help
 ```
 
-Pick the host you use (each `connect` command only touches that host's config):
+Pick the tool you use (each `connect` command only updates that host's config):
 
-| Host | Command |
+| Host | Setup |
 | :--- | :--- |
 | Claude Code | `immune connect claude-code` |
 | Codex CLI | `immune connect codex` |
@@ -31,20 +59,21 @@ Pick the host you use (each `connect` command only touches that host's config):
 | ZCode | [plugin.json](dsh-immune-system/.zcode-plugin/plugin.json) |
 | DeepSeek Harness (DSH) | [DSH README](dsh-immune-system/README.md) |
 
-## What it does
-
-- **Remembers past fixes**: turns `failed -> fixed` tool runs into short rules and brings them back when a similar command or error shows up.
-- **Catches risky commands first** (`immune guard`): checks commands against 12 built-in safety rules (like `rm -rf /`, `git push --force`, `DROP TABLE`, leaked secrets) and suggests safer rewrites. Control behavior with `IMMUNE_GUARD=off|warn|ask|deny`.
-- **Shares rules across repos and teammates** (`immune vaccinate` / `immune federate`): exports project-tested rules into `.immune/vaccine.lock.json` and merges libraries from different local agents.
-- **Works with MCP**: ships 27 tools, 5 live resources, 3 workflow prompts, and 12 built-in starter rule packs (72 rules).
+Run `immune doctor` anytime to check the database, hooks, receipt chain, and guard status.
 
 ## What changed in v4.2.0
 
-- **Cleaner rule library**: existing v4 databases now run the updated cleanup automatically on open, moving chat fragments and self-logs out of active recall. On our real local databases, useful signal went from **34.2% to 100.0%**.
-- **Noisy rules stop sticking to the top**: rules with lots of failures or ignores now get pushed down in ranking instead of winning just because they fired often.
-- **Much faster at 10,000 rules**: replaced slow table scans with FTS5 and a CJK bigram index. At 10k rules, inserts dropped from `30.7 s` to `4.0 s` (**7.6×**), median search from `22.7 ms` to `0.26 ms` (**87×**), and p95 from `31.2 ms` to `0.50 ms` (**62×**).
+- **Automatic cleanup for old libraries**: existing v4 databases run the updated hygiene pass once on open, quarantining accidental chat fragments and plugin self-logs. On our real local databases, clean signal rose from **34.2% to 100.0%**.
+- **Bad rules sink instead of sticking on top**: rules with repeated failures or ignores are now ranked down rather than dominating just because they fired often.
+- **Fast even at 10,000 rules**: replaced slow table scans with FTS5 and a CJK bigram index. At 10k rules, inserts dropped from `30.7 s` to `4.0 s` (**7.6×**), median search from `22.7 ms` to `0.26 ms` (**87×**), and p95 from `31.2 ms` to `0.50 ms` (**62×**).
 
-Details: [docs/FIRST-PRINCIPLES-V42.md](docs/FIRST-PRINCIPLES-V42.md) · [CHANGELOG.md](CHANGELOG.md).
+Full numbers: [docs/FIRST-PRINCIPLES-V42.md](docs/FIRST-PRINCIPLES-V42.md) · [CHANGELOG.md](CHANGELOG.md).
+
+## Honest boundaries
+
+- **Not a security sandbox**: `immune guard` catches common footguns and accidental leaks, not a determined attacker or arbitrary script execution.
+- **Advisory by default**: learned rules remind the agent instead of hard-blocking commands; only built-in high-risk rules trigger `ask`/`deny` when you opt in.
+- **Local-first**: an optional LLM can polish noisy rules, but rule capture, search, and guards work fully offline.
 
 ## Development
 
