@@ -23,16 +23,20 @@ Use `immune connect --help` to list supported hosts. Each `connect` command belo
 | ZCode | Plugin | [plugin.json](dsh-immune-system/.zcode-plugin/plugin.json) |
 | DeepSeek Harness (DSH) | Cordis | [DSH README](dsh-immune-system/README.md) |
 
-## What's New in v3.0.0
+## What's New in v4.2.0
 
-1. **Deterministic Pre-Flight Guard & Auto-Rewrite (`core/guard.ts` · `immune guard`)**
-   - Intercepts destructive shell and tool invocations **before** execution using 7 built-in policy signatures (`BUILTIN_GUARD_POLICIES`, e.g., `rm -rf /`, `git push --force` to main/master, `DROP TABLE` without backup, recursive `chmod 777`, hardcoded secret commits) plus dynamic workspace antibodies (`confidence >= 0.72`).
-   - Computes a **0–100 Blast-Radius Risk Score** (`allow` / `warn` / `rewrite` / `block`) and automatically suggests or applies safe rewrites (e.g., `git push --force` → `git push --force-with-lease`).
-2. **Project DNA Lockfile (`core/vaccine.ts` · `immune vaccinate`)**
-   - Compiles top project-verified antibodies into a deterministic, SHA-256 checksummed `.immune/vaccine.lock.json` file that commits cleanly to Git.
-   - Any teammate or CI agent running `immune vaccinate --apply` inherits project pitfall immunity on turn 1 with zero cold-start mistakes.
-3. **Cross-Agent Swarm Federation (`core/federate.ts` · `immune federate`)**
-   - Aggregates and deduplicates `SQLite + FTS5` immune stores across all 7 local agent harnesses using confidence-weighted Bayesian consensus (`federateSwarmRules`) and exports a dark-mode topology dashboard (`renderFederationSvg`).
+1. **First-Principles Hygiene Self-Heal & Anti-Rot Ranking (`core/hygiene.ts`, `core/store/open.ts`, `core/store/rerank.ts`)**
+   - Decoupled one-shot `repairLibraryHygiene()` and `cjk_bigrams` backfill from `PRAGMA user_version` via `meta.hygiene_policy_version` (`v2`), so existing v4 databases automatically quarantine conversational chat dumps and self-referential plugin trace noise once on open.
+   - Added Wilson-score reliability weighting (`wilsonLowerBound`, `effectiveReliabilityFactor`) in `rerank()` so high-hit noisy or ignored rules can no longer stay permanently pinned above clean rules.
+   - Verified on local production libraries (`node scripts/bench-real-corpus.mjs`): cross-host injection SNR rose from **34.2% to 100.0%** after healing.
+2. **O(log N) Indexing & 87× Faster 10k-Rule Recall (`core/store/antibodies.ts`, `core/store/schema.ts`)**
+   - Replaced 8 full-table `LIKE '%token%'` scans in `findMergeCandidates()` with `antibodies_fts MATCH`, added additive `cjk_bigrams(gram, rule_id, in_trigger)` B-tree lookup with high-DF stop-gram filtering (`df <= 300`), and introduced monotonic `meta.rules_epoch`.
+   - Real `scripts/bench-scale.mjs` results at **10,000 rules**: indexing dropped `30,707 ms → 4,041 ms` (**7.6×**, constant `0.40 ms/rule`), query `p50` dropped `22.67 ms → 0.26 ms` (**87.2×**), and `p95` dropped `31.23 ms → 0.50 ms` (**62.5×**).
+3. **Unified Live Pre-Flight Guard (12 Policies) & MCP v4 (`core/guard.ts`, `core/runtime.ts`, `zcode/src/mcp-server.ts`)**
+   - Live pre-execution guard across hosts (`IMMUNE_GUARD=off|warn|ask|deny`) with chained-command & flag-order hardening, quote-aware SQL DDL protection, secret-literal scanning, safe rewrites (e.g., `git push --force` → `git push --force-with-lease`), and persistent `guard_events` auditing.
+   - Full MCP v4 surface (**27 tools**, **5 live resources**, **3 workflow prompts**), **12 built-in seed packs (72 rules)**, deterministic `.immune/vaccine.lock.json` lockfiles (`immune vaccinate`), and cross-host swarm federation (`immune federate`).
+
+See [docs/FIRST-PRINCIPLES-V42.md](docs/FIRST-PRINCIPLES-V42.md) and [CHANGELOG.md](CHANGELOG.md) for full measurements and history.
 
 ## Quick Start
 

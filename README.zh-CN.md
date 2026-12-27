@@ -23,16 +23,20 @@
 | ZCode | Plugin | [plugin.json](dsh-immune-system/.zcode-plugin/plugin.json) |
 | DeepSeek Harness (DSH) | Cordis | [DSH README](dsh-immune-system/README.md) |
 
-## v3.0.0 三大核心特性
+## v4.2.0 核心特性
 
-1. **执行前爆炸半径守卫与自动无损改写（`core/guard.ts` · `immune guard`）**
-   - 在 Shell 或高危工具真正落盘执行**之前**进行同步拦截，内置 7 条高危基线策略（`BUILTIN_GUARD_POLICIES`，涵盖 `rm -rf /`、向主分支 `git push --force`、无备份 `DROP TABLE`、递归 `chmod 777`、硬编码密钥提交等）并融合本地高置信度（`confidence >= 0.72`）抗体。
-   - 输出 **0–100 爆炸半径风险评分**（`allow` / `warn` / `rewrite` / `block`），并自动给出或执行安全改写命令（例如将 `git push --force` 自动改写为 `git push --force-with-lease`）。
-2. **项目级 DNA 疫苗锁文件（`core/vaccine.ts` · `immune vaccinate`）**
-   - 将当前仓库验证通过的高置信度抗体编译为带 SHA-256 完整性签名的 `.immune/vaccine.lock.json` 锁文件，直接纳入 Git 版本控制。
-   - 团队成员或 CI 智能体克隆仓库后运行 `immune vaccinate --apply`，首轮对话即可继承项目全部历史踩坑记忆。
-3. **跨平台群体免疫联邦（`core/federate.ts` · `immune federate`）**
-   - 自动扫描本机全部智能体的 SQLite 免疫库，基于置信度加权共识（`federateSwarmRules`）跨库去重合并，并生成暗色拓扑大盘 SVG（`renderFederationSvg`）。
+1. **第一性原理卫生自愈与抗腐败重排（`core/hygiene.ts`、`core/store/open.ts`、`core/store/rerank.ts`）**
+   - 通过 `meta.hygiene_policy_version`（`v2`）将一次性 `repairLibraryHygiene()` 和 `cjk_bigrams` 回填与 `PRAGMA user_version` 解耦，已达 `v4` 的存量数据库打开时自动完成一次清洗，隔离闲聊片段与插件源码自噪声。
+   - 在 `rerank()` 引入 Wilson 置信下界可靠性系数（`wilsonLowerBound`、`effectiveReliabilityFactor`），让高失败/高忽略的噪声规则不再靠膨胀的 `hit_count` 长期霸榜。
+   - 本地生产库实测（`node scripts/bench-real-corpus.mjs`）：清洗后跨宿主注入信噪比从 **34.2% 提升至 100.0%**。
+2. **O(log N) 索引与万级规则 87× 提速（`core/store/antibodies.ts`、`core/store/schema.ts`）**
+   - 将 `findMergeCandidates()` 中每条写入 8 次全表 `LIKE '%token%'` 扫描替换为 `antibodies_fts MATCH`，新增增量 `cjk_bigrams(gram, rule_id, in_trigger)` B-tree 倒排索引（过滤 `df > 300` 高频停用 gram）及单调 `meta.rules_epoch`。
+   - `scripts/bench-scale.mjs` 实测（**10,000 条规则**）：写入 `30,707 ms → 4,041 ms`（**7.6×**，稳定 `0.40 ms/条`），查询 `p50` `22.67 ms → 0.26 ms`（**87.2×**），`p95` `31.23 ms → 0.50 ms`（**62.5×**）。
+3. **统一实时 Pre-Flight 守卫（12 条策略）与 MCP v4（`core/guard.ts`、`core/runtime.ts`、`zcode/src/mcp-server.ts`）**
+   - 跨宿主实时执行前守卫（`IMMUNE_GUARD=off|warn|ask|deny`），覆盖链式命令与参数乱序绕过、引号感知 SQL DDL、密钥扫描、安全改写（如 `git push --force` → `git push --force-with-lease`）与 `guard_events` 持久化审计。
+   - 完整 MCP v4 协议（**27 个工具**、**5 个实时资源**、**3 个工作流 Prompt**）、**12 套内置种子包（72 条规则）**、`.immune/vaccine.lock.json` 项目疫苗锁（`immune vaccinate`）及跨宿主联邦合并（`immune federate`）。
+
+完整实测数据与变更记录见 [docs/FIRST-PRINCIPLES-V42.md](docs/FIRST-PRINCIPLES-V42.md) 与 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 快速开始
 
