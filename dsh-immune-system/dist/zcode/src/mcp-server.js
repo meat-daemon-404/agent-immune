@@ -425,7 +425,7 @@ export function callTool(store, name, args) {
                 symptom: symptom || '(manual rule)',
                 prescription,
                 tool_name: null,
-                prescription_source: 'human',
+                prescription_source: 'mcp',
             });
             return id === null ? 'error: could not store the rule (duplicate prescription?).' : `learned as #${id}.`;
         }
@@ -670,7 +670,11 @@ export function callTool(store, name, args) {
 export function readResource(store, uri, workspace = process.cwd()) {
     switch (uri) {
         case 'immune://library/active': {
-            const rows = store.listAll(false).slice(0, 100).map((r) => ({
+            const rows = store
+                .listAll(false)
+                .filter((r) => r.quality_grade !== 'quarantined')
+                .slice(0, 100)
+                .map((r) => ({
                 id: r.id,
                 tool_name: r.tool_name,
                 trigger_pattern: redactOutbound(r.trigger_pattern),

@@ -6,12 +6,12 @@
     "url": "https://github.com/meat-daemon-404/agent-immune",
     "source": "github"
   },
-  "version": "4.2.1",
+  "version": "4.2.2",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "dsh-immune-system",
-      "version": "4.2.1",
+      "version": "4.2.2",
       "runtimeHint": "npx",
       "runtimeArguments": [
         {

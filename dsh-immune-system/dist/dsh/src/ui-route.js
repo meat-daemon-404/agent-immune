@@ -5,14 +5,16 @@ import { shareSanityCheck } from '../../core/share-guard.js';
 import { scanMagpieTelemetry } from '../../core/audit/magpie.js';
 import { explainRecall } from '../../core/explain.js';
 export const UI_ROUTE_PREFIX = '/plugins/dsh-immune-system/api';
+const LOOPBACK_HOST_RE = /^(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?$/i;
 /**
- * Same-origin check for mutations.
- *
- * The GUI is served from the same origin, so a legitimate request either omits
- * `Origin` (same-origin GET) or presents it. Requiring JSON also forces a CORS
- * preflight for any cross-origin caller, which a hostile page cannot satisfy.
+ * Same-origin + loopback Host check (mitigates DNS rebinding while staying
+ * compatible with the DSH native WebServer tab that does not inject a per-run
+ * standalone token into `client.js`).
  */
 function isSameOrigin(req) {
+    const host = req.headers.host;
+    if (host && !LOOPBACK_HOST_RE.test(host.trim()))
+        return false;
     const origin = req.headers.origin;
     if (!origin)
         return true;
@@ -82,6 +84,10 @@ export function registerImmuneUiRoute(ctx, store, getBudgetMs) {
             kind: 'prefix',
             path: UI_ROUTE_PREFIX,
             handler: async (req, res) => {
+                if (!isSameOrigin(req)) {
+                    sendJson(res, 403, { error: 'forbidden origin' });
+                    return;
+                }
                 const url = new URL(req.url ?? '/', 'http://127.0.0.1');
                 const path = url.pathname.replace(/\/+$/, '');
                 try {

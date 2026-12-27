@@ -12,7 +12,7 @@ export declare const GUARD_EVENT_RETENTION_MS: number;
 export interface NewGuardEvent {
     sessionId?: string;
     toolName?: string;
-    decision: 'warn' | 'rewrite' | 'block';
+    decision: 'warn' | 'ask' | 'rewrite' | 'block';
     severity: 'low' | 'medium' | 'high' | 'critical';
     blastRadius: number;
     policyIds: ReadonlyArray<string>;

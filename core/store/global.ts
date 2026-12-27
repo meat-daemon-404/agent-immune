@@ -23,6 +23,7 @@ import { SCHEMA_STATEMENTS } from './schema.js';
 import { openDatabase } from './open.js';
 import { findMatches, insertAntibody, bumpHits, listAntibodies, pruneZombieAntibodies, retireZombieAntibodies } from './antibodies.js';
 import { redactEmails } from '../redact.js';
+import { shareSanityCheck } from '../share-guard.js';
 
 /** File name of the shared library next to the per-project database. */
 export const GLOBAL_DB_FILE = 'global.sqlite';
@@ -62,7 +63,12 @@ export class GlobalStore {
     symptom: string;
     prescription: string;
     tool_name?: string | null;
+    quality_grade?: Antibody['quality_grade'];
+    prescription_source?: string;
+    origin?: string;
   }): number | null {
+    if (ab.quality_grade === 'quarantined') return null;
+    if (shareSanityCheck([ab]).length > 0) return null;
     return insertAntibody(this.db, ab);
   }
 

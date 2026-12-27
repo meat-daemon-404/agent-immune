@@ -9,7 +9,7 @@ const INLINE_CODE_DUMP = /\b(?:const|let|var)\s+[A-Za-z_$][\w$]*\s*=|\bawait\s+[
 const AD_HOC_PROBE = /^(?:(?:bash|pwsh|powershell):\s*)?(?:grep|rg|sed|awk|head|tail|cat|ls|dir|find|tasklist|Get-ChildItem|Get-NetTCPConnection|Get-Process|Get-Content|Select-String|Write-Output|\$[A-Za-z_]+\s*=)/i;
 const CHAT_FRAGMENT_NOISE = /^(?:还有[，,]|\s*npowershell\b|\$pids\s*=\s*\d+)/i;
 const RAW_URL_DUMP = /^[A-Za-z][\w-]*:\s*https?:\/\/\S+\s*$/i;
-const IP_URL_OR_SSH = /\b(?:\d{1,3}\.){3}\d{1,3}\b|ssh\s+-i\b/i;
+const IP_URL_OR_SSH = /\b(?!127\.0\.0\.1\b|0\.0\.0\.0\b)(?:\d{1,3}\.){3}\d{1,3}\b|ssh\s+-i\b/i;
 const SESSION_URL = /https?:\/\/(?:[\w-]+\.)*(?:bilibili\.com|youtube\.com|alipan\.com|aliyundrive\.com|pan\.baidu\.com|feishu\.cn|dingtalk\.com|localhost(?::\d+)?)/i;
 const MEDIA_OR_ARCHIVE_FILE = /\b[\w-]{3,}\.(?:mp4|mov|mkv|avi|mp3|wav|png|jpe?g|webp|gif|pdf|docx?|pptx?|xlsx?|zip|rar|7z)\b/i;
 /** Infer causal root cause from error + repair signals. */

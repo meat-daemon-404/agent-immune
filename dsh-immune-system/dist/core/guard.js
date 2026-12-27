@@ -527,12 +527,54 @@ export const BUILTIN_GUARD_POLICIES = [
         severity: 'critical',
         blastRadiusScore: 96,
         defaultDecision: 'block',
-        pattern: /(?:sk-(?:proj|live|ant)[A-Za-z0-9_-]{12,}|gh[pous]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{22,}|AKIA[0-9A-Z]{16}|-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----)/,
-        customMatch: (payload) => /(?:sk-(?:proj|live|ant)[A-Za-z0-9_-]{12,}|gh[pous]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{22,}|AKIA[0-9A-Z]{16}|-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----)/.test(payload) || redact(payload) !== payload,
+        pattern: /(?:\bsk-(?:proj|live|ant)[A-Za-z0-9_-]{12,}|\bsk-[A-Za-z0-9_-]{16,}|\bgh[pousr]_[A-Za-z0-9]{16,}|\bgithub_pat_[A-Za-z0-9_]{20,}|\bglpat-[A-Za-z0-9_-]{16,}|\bAKIA[0-9A-Z]{16}\b|\bAIza[0-9A-Za-z_-]{30,}|\bxox[baprs]-[A-Za-z0-9-]{10,}|\bnpm_[A-Za-z0-9]{20,}|\bhf_[A-Za-z0-9]{20,}|\bpypi-[A-Za-z0-9_-]{20,}|\bSG\.[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,}|\bdckr_pat_[A-Za-z0-9_-]{16,}|\b(?:sk|rk|pk)_(?:live|test)_[A-Za-z0-9]{16,}|-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----|\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b|\b[a-z][a-z0-9+.-]*:\/\/(?!<redacted>)[^\s/@:]+:[^\s/@]+@|\b_authToken\s*[:=]\s*["']?(?!<redacted)[^\s"',;]{6,})/i,
         reason: 'Live credential or private key literal detected directly inside tool command or file payload.',
         prescription: 'Read credentials from process.env / GitHub Actions secrets and never inline tokens in commands or source.',
     },
+    {
+        id: 'generic-secret-assignment',
+        title: 'Potential Generic Secret Assignment in Payload',
+        severity: 'medium',
+        blastRadiusScore: 58,
+        defaultDecision: 'warn',
+        pattern: /\b([A-Za-z0-9_]*(?:API[_-]?KEY|ACCESS[_-]?KEY|SECRET|TOKEN|PASSWORD|PASSWD|CREDENTIAL|PRIVATE[_-]?KEY|CLIENT[_-]?SECRET|AUTH[_-]?TOKEN)[A-Za-z0-9_]*)\s*[:=]\s*["']?([^\s"',;()]{8,})["']?/i,
+        customMatch: (payload) => hasSuspiciousGenericSecretAssignment(payload),
+        reason: 'A generic secret-like variable was assigned a literal string value (warn-only to avoid blocking placeholders/UI labels).',
+        prescription: 'If this is a real credential, load it from environment variables or a secret manager; placeholders and UI labels are safe.',
+    },
 ];
+const BENIGN_SECRET_SUFFIX_RE = /(?:_LABEL|_NAME|_TITLE|_HEADER|_KEY_NAME|_PLACEHOLDER|_PARAM|_FIELD|_TYPE|_ENUM|_ICON|_TEXT|_MSG|_MESSAGE|_DESC|_DESCRIPTION|_PROMPT|_PATH|_FILE|_URL|_URI|_ENV|_VAR|_PREFIX|_SUFFIX)$/i;
+const PLACEHOLDER_SECRET_RE = /^(?:<redacted|\$|process\.env\b|import\.meta\.env\b|env\.|os\.environ\b|os\.getenv\b|Deno\.env\b|secrets\.|vars\.|config\.|opts\.|this\.|req\.|ctx\.|true\b|false\b|null\b|undefined\b|12345678\d*$|0{6,}$|changeme$|change[-_]?me$|password\d*$|secret\d*$|example\b|placeholder\b|dummy\b|fake[-_]|test[-_]|your[-_]|xxx+$)/i;
+const GENERIC_ASSIGN_SCAN_RE = /\b([A-Za-z0-9_]*(?:API[_-]?KEY|ACCESS[_-]?KEY|SECRET|TOKEN|PASSWORD|PASSWD|CREDENTIAL|PRIVATE[_-]?KEY|CLIENT[_-]?SECRET|AUTH[_-]?TOKEN)[A-Za-z0-9_]*)\s*[:=]\s*["']?([^\s"',;()]{8,})["']?/gi;
+function hasSuspiciousGenericSecretAssignment(payload) {
+    GENERIC_ASSIGN_SCAN_RE.lastIndex = 0;
+    let match;
+    while ((match = GENERIC_ASSIGN_SCAN_RE.exec(payload)) !== null) {
+        const varName = match[1] ?? '';
+        const value = (match[2] ?? '').replace(/["']+$/, '');
+        if (!varName || !value)
+            continue;
+        if (BENIGN_SECRET_SUFFIX_RE.test(varName))
+            continue;
+        if (PLACEHOLDER_SECRET_RE.test(value))
+            continue;
+        if (/^[A-Za-z_][A-Za-z0-9_.]*\(/.test(value))
+            continue;
+        // Skip plain single-case dictionary words like "Settings" or "Unauthorized".
+        if (/^[A-Za-z]{4,20}$/.test(value) && !/\d/.test(value))
+            continue;
+        return true;
+    }
+    return false;
+}
+/** O(1) head+tail window so appended payloads cannot evade guard scans via prefix padding. */
+function boundedHeadTail(input, maxLen) {
+    if (input.length <= maxLen)
+        return input;
+    const tailLen = Math.min(2048, Math.floor(maxLen / 4));
+    const headLen = maxLen - tailLen - 1;
+    return `${input.slice(0, headLen)}\n${input.slice(input.length - tailLen)}`;
+}
 const WEAK_GUARD_WORDS = new Set([
     'file', 'files', 'found', 'url', 'urls', 'path', 'paths', 'import', 'export',
     'code', 'line', 'lines', 'node', 'json', 'text', 'data', 'value', 'type',
@@ -554,13 +596,14 @@ export function evaluatePreFlightGuard(payload, learnedRules = [], opts = {}) {
     const toolName = opts.toolName ?? 'Bash';
     const shellTool = isShellTool(toolName);
     const strict = Boolean(opts.strict);
-    const boundedPayload = payload.slice(0, MAX_GUARD_PAYLOAD_LEN);
-    const secretScanPayload = payload.slice(0, MAX_SECRET_SCAN_LEN);
+    const truncated = payload.length > MAX_GUARD_PAYLOAD_LEN;
+    const boundedPayload = boundedHeadTail(payload, MAX_GUARD_PAYLOAD_LEN);
+    const secretScanPayload = boundedHeadTail(payload, MAX_SECRET_SCAN_LEN);
     const matches = [];
     let currentRewrite = null;
     let maxScore = 0;
     let highestDecision = 'allow';
-    const rankDecision = (d) => d === 'block' ? 4 : d === 'rewrite' ? 3 : d === 'warn' ? 2 : 1;
+    const rankDecision = (d) => d === 'block' ? 5 : d === 'rewrite' ? 4 : d === 'ask' ? 3 : d === 'warn' ? 2 : 1;
     const promoteDecision = (d) => {
         if (rankDecision(d) > rankDecision(highestDecision)) {
             highestDecision = d;
@@ -569,7 +612,9 @@ export function evaluatePreFlightGuard(payload, learnedRules = [], opts = {}) {
     for (const policy of BUILTIN_GUARD_POLICIES) {
         if (policy.shellOnly && !shellTool)
             continue;
-        const targetPayload = policy.id === 'hardcoded-secret-literal' ? secretScanPayload : boundedPayload;
+        const targetPayload = policy.id === 'hardcoded-secret-literal' || policy.id === 'generic-secret-assignment'
+            ? secretScanPayload
+            : boundedPayload;
         const matched = policy.customMatch
             ? policy.customMatch(targetPayload)
             : policy.pattern.test(targetPayload);
@@ -725,6 +770,21 @@ export function evaluatePreFlightGuard(payload, learnedRules = [], opts = {}) {
             });
         }
     }
+    if (truncated && highestDecision === 'allow') {
+        promoteDecision('warn');
+        matches.push({
+            id: 'truncated-scan',
+            title: 'Oversized Payload Partially Scanned (head+tail window)',
+            severity: 'low',
+            blastRadiusScore: 15,
+            reason: `Payload length ${payload.length} exceeds ${MAX_GUARD_PAYLOAD_LEN} chars; middle region was not scanned by shell guard rules.`,
+            prescription: 'Split oversized commands/scripts or inspect the middle section manually before executing.',
+            suggestedRewrite: null,
+            source: 'builtin-policy',
+        });
+        if (15 > maxScore)
+            maxScore = 15;
+    }
     const severity = maxScore >= 90 ? 'critical' : maxScore >= 75 ? 'high' : maxScore >= 45 ? 'medium' : 'low';
     // Redact payload & rewrite before returning so live secrets never echo out (AGENTS.md #10).
     const safePayload = redact(boundedPayload);
@@ -753,9 +813,11 @@ export function renderGuardTerminal(verdict) {
         ? '🛑'
         : verdict.decision === 'rewrite'
             ? '🔧'
-            : verdict.decision === 'warn'
-                ? '⚠️'
-                : '✅';
+            : verdict.decision === 'ask'
+                ? '❓'
+                : verdict.decision === 'warn'
+                    ? '⚠️'
+                    : '✅';
     const lines = [
         `╔══════════════════════════════════════════════════════════════════════════╗`,
         `║  🛡️ AGENT IMMUNE v${ver} — PRE-FLIGHT BLAST-RADIUS GUARD`.padEnd(75) + '║',

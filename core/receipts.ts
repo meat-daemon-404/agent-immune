@@ -23,6 +23,32 @@ function computeDigest(
     createdAt: number;
   },
 ): string {
+  // Canonical JSON array prevents delimiter collisions if sessionId/model contains `|`.
+  const raw = JSON.stringify([
+    prevDigest,
+    payload.ruleId,
+    payload.sessionId,
+    payload.model,
+    payload.projectScope,
+    payload.outcome,
+    payload.tokensEst,
+    payload.createdAt,
+  ]);
+  return createHash('sha256').update(raw).digest('hex').slice(0, 24);
+}
+
+function computeLegacyPipeDigest(
+  prevDigest: string,
+  payload: {
+    ruleId: number;
+    sessionId: string;
+    model: string;
+    projectScope: string;
+    outcome: ReceiptOutcome;
+    tokensEst: number;
+    createdAt: number;
+  },
+): string {
   const raw = [
     prevDigest,
     payload.ruleId,
@@ -182,6 +208,8 @@ export interface ReceiptSummary {
   byModel: Array<{ model: string; total: number; failed: number; held: number }>;
   estimatedTokensSaved: number;
   chainValid: boolean;
+  chainScope: 'full' | 'recent_window';
+  verifiedCount: number;
   latestDigest: string;
 }
 
@@ -213,7 +241,7 @@ export function summarizeReceipts(db: DatabaseSync, verifyLimit = 500): ReceiptS
 
   let chainValid = true;
   for (const row of rows) {
-    const expected = computeDigest(prev, {
+    const payload = {
       ruleId: row.rule_id,
       sessionId: row.session_id,
       model: row.model,
@@ -221,8 +249,10 @@ export function summarizeReceipts(db: DatabaseSync, verifyLimit = 500): ReceiptS
       outcome: row.outcome,
       tokensEst: row.tokens_est,
       createdAt: row.created_at,
-    });
-    if (expected !== row.digest) chainValid = false;
+    };
+    const expected = computeDigest(prev, payload);
+    const legacyExpected = computeLegacyPipeDigest(prev, payload);
+    if (expected !== row.digest && legacyExpected !== row.digest) chainValid = false;
     prev = row.digest;
   }
 
@@ -265,6 +295,8 @@ export function summarizeReceipts(db: DatabaseSync, verifyLimit = 500): ReceiptS
     })),
     estimatedTokensSaved,
     chainValid,
+    chainScope: total <= cap ? 'full' : 'recent_window',
+    verifiedCount: rows.length,
     latestDigest: rows.at(-1)?.digest ?? 'genesis',
   };
 }

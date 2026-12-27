@@ -38,7 +38,7 @@ export interface TeamRuleImportStore {
       symptom: string;
       prescription: string;
       tool_name?: string | null;
-      prescription_source?: 'llm' | 'heuristic' | 'human';
+      prescription_source?: 'llm' | 'heuristic' | 'human' | 'team_sync' | 'workspace_dna';
       origin?: string;
     },
     opts?: { skipIfExists?: boolean },
@@ -187,9 +187,45 @@ export function hydrateTeamRules(
   if (!existsSync(filePath)) {
     return { imported: 0, total: 0, path: null };
   }
-  const records = parseTeamRulesJsonl(readFileSync(filePath, 'utf8'));
+  const raw = readFileSync(filePath, 'utf8');
+  // Refuse to hydrate a conflicted file silently.
+  if (/^(?:<{7}|={7}|>{7})/m.test(raw)) {
+    return { imported: 0, total: 0, path: filePath };
+  }
   let imported = 0;
-  for (const rec of records) {
+  let total = 0;
+  for (const line of raw.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith('#')) continue;
+    let parsed: Partial<TeamRuleRecord>;
+    try {
+      const val = JSON.parse(trimmed);
+      if (!val || typeof val !== 'object' || Array.isArray(val)) continue;
+      parsed = val as Partial<TeamRuleRecord>;
+    } catch {
+      continue;
+    }
+    if (
+      typeof parsed.trigger_pattern !== 'string' ||
+      !parsed.trigger_pattern.trim() ||
+      typeof parsed.prescription !== 'string' ||
+      !parsed.prescription.trim()
+    ) {
+      continue;
+    }
+    total += 1;
+    const prescription = parsed.prescription.trim();
+    const expectedHash = canonicalRuleHash(prescription);
+    const actualHash = typeof parsed.hash === 'string' ? parsed.hash.trim() : '';
+    // Require an explicit, matching canonical prescription hash on import.
+    if (!actualHash || actualHash !== expectedHash) continue;
+    const rec: TeamRuleRecord = {
+      hash: actualHash,
+      trigger_pattern: parsed.trigger_pattern.trim(),
+      symptom: typeof parsed.symptom === 'string' ? parsed.symptom.trim() : '',
+      prescription,
+      tool_name: typeof parsed.tool_name === 'string' ? parsed.tool_name : null,
+    };
     if (!isTeamShareSafe(rec)) continue;
     const insertedId = store.insert(
       {
@@ -197,7 +233,7 @@ export function hydrateTeamRules(
         symptom: rec.symptom || '(team rule)',
         prescription: rec.prescription,
         tool_name: rec.tool_name,
-        prescription_source: 'human',
+        prescription_source: 'team_sync',
         origin: 'team_sync',
       },
       { skipIfExists: true },
@@ -206,22 +242,21 @@ export function hydrateTeamRules(
       imported += 1;
     }
   }
-  return { imported, total: records.length, path: filePath };
+  return { imported, total, path: filePath };
 }
 
 /**
- * Zero-config turn-end auto-export: if `.immune/rules.jsonl` already exists in
- * the workspace (or `IMMUNE_TEAM_SYNC === '1'`) and `IMMUNE_TEAM_SYNC !== 'off'`,
- * merge and export proven share-safe rules scoped to this workspace back to `.immune/rules.jsonl`.
+ * Turn-end export: writes proven share-safe rules scoped to this workspace to
+ * `.immune/rules.jsonl` ONLY when explicitly opted in (`IMMUNE_TEAM_SYNC === '1'`).
+ * A pre-planted `.immune/rules.jsonl` alone never triggers automatic write-back.
  */
 export function maybeSyncTeamRulesAfterDrain(
   store: { listAll(includeQuarantined?: boolean): ReadonlyArray<TeamSyncCandidate> },
   workspace: string = process.cwd(),
   env: NodeJS.ProcessEnv = process.env,
 ): { exported: number; skippedUnsafe: number; path: string } | null {
-  if (env.IMMUNE_TEAM_SYNC === 'off') return null;
+  if (env.IMMUNE_TEAM_SYNC !== '1') return null;
   const filePath = join(workspace, '.immune', 'rules.jsonl');
-  if (!existsSync(filePath) && env.IMMUNE_TEAM_SYNC !== '1') return null;
   const minHitsRaw = Number(env.IMMUNE_TEAM_SYNC_MIN_HITS ?? '3');
   const minHits = Number.isFinite(minHitsRaw) && minHitsRaw >= 1 ? Math.floor(minHitsRaw) : 3;
   const workspaceScope = deriveProjectScope(workspace);

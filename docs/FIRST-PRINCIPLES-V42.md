@@ -92,7 +92,7 @@ Two root causes accounted for the entire blow-up:
 ## 5. Verification
 
 - `npm run build` — passed
-- `npm run check` — passed (7 manifests / 10 version fields aligned on `4.1.0`, 354 relative imports, 107 source↔dist pairs)
+- `npm run check` — passed (7 manifests / 10 version fields aligned; baseline recorded at `4.1.0` prior to `4.2.x` bump, 354 relative imports, 107 source↔dist pairs)
 - `npm test` — **336 pass / 0 fail / 2 skipped** (incl. 4 new v4.2 tests)
 - `node scripts/bench-recall.mjs` — R@1 100% / R@3 100% / FP 0%
 - `node scripts/bench-seed-recall.mjs` — R@1 100% / R@3 100% / FP 0% (0/9)

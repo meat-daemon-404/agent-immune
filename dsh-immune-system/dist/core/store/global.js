@@ -20,6 +20,7 @@ import { SCHEMA_STATEMENTS } from './schema.js';
 import { openDatabase } from './open.js';
 import { findMatches, insertAntibody, bumpHits, listAntibodies, pruneZombieAntibodies, retireZombieAntibodies } from './antibodies.js';
 import { redactEmails } from '../redact.js';
+import { shareSanityCheck } from '../share-guard.js';
 /** File name of the shared library next to the per-project database. */
 export const GLOBAL_DB_FILE = 'global.sqlite';
 /** Path of the global library that belongs to a given project database. */
@@ -52,6 +53,10 @@ export class GlobalStore {
         return path === ':memory:' ? false : existsSync(path);
     }
     insert(ab) {
+        if (ab.quality_grade === 'quarantined')
+            return null;
+        if (shareSanityCheck([ab]).length > 0)
+            return null;
         return insertAntibody(this.db, ab);
     }
     match(text, limit) {

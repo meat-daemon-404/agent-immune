@@ -455,7 +455,7 @@ export function applyVaccineLockfile(
         symptom: ab.symptom,
         prescription: ab.prescription,
         tool_name: ab.tool_name,
-        prescription_source: 'human',
+        prescription_source: ab.origin === 'workspace-dna' ? 'workspace_dna' : 'team_sync',
         origin: 'team_sync',
       },
       { skipIfExists: true },

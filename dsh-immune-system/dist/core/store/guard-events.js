@@ -66,7 +66,7 @@ export function summarizeGuardEvents(db, limit = 25) {
         id: Number(row.id),
         session_id: String(row.session_id ?? ''),
         tool_name: String(row.tool_name ?? 'Bash'),
-        decision: (row.decision === 'block' || row.decision === 'rewrite' ? row.decision : 'warn'),
+        decision: (row.decision === 'block' || row.decision === 'rewrite' || row.decision === 'ask' ? row.decision : 'warn'),
         severity: (row.severity === 'critical' ||
             row.severity === 'high' ||
             row.severity === 'medium' ||

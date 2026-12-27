@@ -34,6 +34,9 @@ export declare class GlobalStore {
         symptom: string;
         prescription: string;
         tool_name?: string | null;
+        quality_grade?: Antibody['quality_grade'];
+        prescription_source?: string;
+        origin?: string;
     }): number | null;
     match(text: string, limit: number): Antibody[];
     /**

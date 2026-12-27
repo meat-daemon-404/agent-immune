@@ -105,10 +105,19 @@ export function prepareLexicalQuery(query: string): PreparedLexicalQuery {
   };
 }
 
+function escapeRegex(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function hasAsciiWord(haystack: string, token: string): boolean {
+  return new RegExp(`(?<![a-z0-9])${escapeRegex(token)}(?![a-z0-9])`).test(haystack);
+}
+
 /**
  * Direct lexical + concept-trigger affinity score in [0, 3+].
- * Rewards rules whose trigger_pattern actually shares meaningful ASCII tokens or
- * CJK bigrams with the (concept-expanded) query, neutralizing BM25 short-field bias.
+ * Rewards rules whose trigger_pattern actually shares meaningful ASCII tokens
+ * (on word boundaries so `go`/`ts`/`rs`/`id` never match `good`/`puts`/`first`/`valid`)
+ * or CJK bigrams with the (concept-expanded) query, neutralizing BM25 short-field bias.
  */
 export function lexicalTriggerAffinity(
   query: string | PreparedLexicalQuery,
@@ -120,8 +129,8 @@ export function lexicalTriggerAffinity(
 
   let score = 0;
   for (const low of prepared.asciiTokens) {
-    if (triggerLow.includes(low)) score += 1.0;
-    else if (bodyLow.includes(low)) score += 0.35;
+    if (hasAsciiWord(triggerLow, low)) score += 1.0;
+    else if (hasAsciiWord(bodyLow, low)) score += 0.35;
   }
   for (const bg of prepared.cjkBigrams) {
     if (triggerLow.includes(bg)) score += 0.85;

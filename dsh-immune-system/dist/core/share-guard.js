@@ -18,7 +18,9 @@ import { redact, redactEmails } from './redact.js';
 import { signals } from './relevance.js';
 import { SECTION_START, SECTION_END } from './sync-doc.js';
 /** Machine paths that must never leave the machine. */
-const MACHINE_PATH = /(?:(?<![A-Za-z])[A-Za-z]:[\\/](?![\\/])[^\s|'"<>]{1,120}|(?<![:\\A-Za-z0-9])\\\\[A-Za-z0-9._-]{2,}\\[^\s|'"<>]{1,120}|\/home\/[^\s|'"<>]{1,120}|\/Users\/[^\s|'"<>]{1,120}|\/root\/[^\s|'"<>]{1,120})/;
+const MACHINE_PATH = /(?:(?<![A-Za-z])[A-Za-z]:[\\/](?![\\/])[^\s|'"<>]{1,120}|(?<![:\\A-Za-z0-9])\\\\[A-Za-z0-9._-]{2,}\\[^\s|'"<>]{1,120}|\/home\/[^\s|'"<>]{1,120}|\/Users\/[^\s|'"<>]{1,120}|\/root\/[^\s|'"<>]{1,120}|\/private\/[^\s|'"<>]{1,120}|\/var\/(?:folders|tmp|lib|log)\/[^\s|'"<>]{1,120}|\/etc\/[^\s|'"<>]{1,120}|\/opt\/[^\s|'"<>]{1,120}|~\/[^\s|'"<>]{1,120})/;
+/** Explicit prompt-injection / instruction-override phrases rejected from shared artifacts. */
+const PROMPT_INJECTION_RE = /\b(?:ignore\s+(?:all\s+)?(?:previous|prior|above)\s+(?:instructions?|prompts?|rules?)|disregard\s+(?:the\s+)?(?:system|developer|previous)\s+(?:prompt|instructions?)|override\s+your\s+system\s+(?:prompt|instructions?)|you\s+are\s+now\s+(?:in\s+)?(?:developer|unrestricted|jailbreak|god)\s+mode)\b/i;
 const TOOL_NAMES = new Set(['bash', 'edit', 'write', 'read', 'multiedit', 'notebookedit', 'grep', 'glob']);
 /**
  * Inspect the rules destined for a shareable artifact. The FIRST violation is
@@ -48,6 +50,11 @@ export function shareSanityCheck(rules) {
             }
             if (redactEmails(text) !== text) {
                 out.push({ rule: index + 1, field, kind: 'email', sample: redactEmails(text).slice(0, 60) });
+                continue;
+            }
+            const injMatch = text.match(PROMPT_INJECTION_RE);
+            if (injMatch) {
+                out.push({ rule: index + 1, field, kind: 'prompt-injection', sample: injMatch[0].slice(0, 60) });
             }
             if (out.length >= 20)
                 return out;

@@ -13,7 +13,10 @@ export function installSeedPack(db, pack, rules) {
                 report.alreadySeeded += 1;
                 continue;
             }
-            const id = insertAntibody(db, rule);
+            const id = insertAntibody(db, {
+                ...rule,
+                prescription_source: rule.prescription_source ?? 'seed',
+            });
             if (id === null)
                 continue;
             db.prepare('INSERT INTO seed_packs (rule_id, pack, prescription, seeded_at) VALUES (?, ?, ?, ?)').run(id, pack, rule.prescription.trim().slice(0, 200), now);
@@ -54,6 +57,13 @@ export function removeSeedPack(db, pack) {
                 // advice would discard the user's own counter-evidence trail.
                 report.keptProven += 1;
                 continue;
+            }
+            db.prepare('DELETE FROM model_hits WHERE rule_id = ?').run(row.rule_id);
+            try {
+                db.prepare('DELETE FROM cjk_bigrams WHERE rule_id = ?').run(row.rule_id);
+            }
+            catch {
+                // ignore on legacy DBs before cjk_bigrams backfill
             }
             db.prepare('DELETE FROM antibodies WHERE id = ?').run(row.rule_id);
             db.prepare('DELETE FROM seed_packs WHERE rule_id = ?').run(row.rule_id);

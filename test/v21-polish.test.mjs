@@ -378,7 +378,7 @@ test('v2.1 MCP exposes 20 tools including immune_doctor, immune_ci_check, and hu
   const verifyStore = new ImmuneStore({ dbPath, sharedDbPath: false, readOnly: true });
   try {
     const learned = verifyStore.listAll(false)[0];
-    assert.equal(learned.prescription_source, 'human');
+    assert.equal(learned.prescription_source, 'mcp');
   } finally {
     verifyStore.close();
     rmSync(dir, { recursive: true, force: true });

@@ -21,6 +21,7 @@ import {
   writeVaccineLockfile,
 } from '../dsh-immune-system/dist/core/vaccine.js';
 import {
+  canonicalRuleHash,
   hydrateTeamRules,
   isTeamShareSafe,
   maybeSyncTeamRulesAfterDrain,
@@ -183,7 +184,7 @@ test('v3.1 hydrateTeamRules & applyVaccineLockfile are idempotent and never infl
       writeFileSync(
         join(ws, '.immune', 'rules.jsonl'),
         JSON.stringify({
-          hash: 'b8a1b2c3d4e5f6a7',
+          hash: canonicalRuleHash('Use verified script instead of raw curl'),
           trigger_pattern: 'custom team rule',
           symptom: 'bad command',
           prescription: 'Use verified script instead of raw curl',

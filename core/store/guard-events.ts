@@ -16,7 +16,7 @@ const GUARD_EVENT_MAX_ROWS = 2000;
 export interface NewGuardEvent {
   sessionId?: string;
   toolName?: string;
-  decision: 'warn' | 'rewrite' | 'block';
+  decision: 'warn' | 'ask' | 'rewrite' | 'block';
   severity: 'low' | 'medium' | 'high' | 'critical';
   blastRadius: number;
   policyIds: ReadonlyArray<string>;
@@ -105,7 +105,7 @@ export function summarizeGuardEvents(db: DatabaseSync, limit = 25): GuardEventSu
     id: Number(row.id),
     session_id: String(row.session_id ?? ''),
     tool_name: String(row.tool_name ?? 'Bash'),
-    decision: (row.decision === 'block' || row.decision === 'rewrite' ? row.decision : 'warn') as GuardEvent['decision'],
+    decision: (row.decision === 'block' || row.decision === 'rewrite' || row.decision === 'ask' ? row.decision : 'warn') as GuardEvent['decision'],
     severity: (
       row.severity === 'critical' ||
       row.severity === 'high' ||

@@ -1,8 +1,9 @@
 /**
- * End-to-End A/B Multi-Turn Pitfall & Token Reduction Benchmark.
+ * Synthetic Lexical Smoke Simulation (NOT a real LLM / SQLite / tool A/B test).
  *
- * Replays 30 realistic multi-session coding tasks across 3 consecutive
- * sessions per scenario (90 sessions total), comparing:
+ * Runs 10 hardcoded scenarios across 3 consecutive turns per scenario
+ * (30 synthetic sessions total) using a simple Set token-overlap check (>= 2)
+ * and a fixed 180-token injection assumption:
  *   - Control (Without Agent Immune): every new session repeats the initial
  *     wrong-instinct tool failure and probe detour before landing the fix.
  *   - Treatment (With Agent Immune): Session 1 learns the antibody from the
@@ -72,7 +73,7 @@ for (const sc of SCENARIOS) {
     latenciesMs.push(performance.now() - t0);
 
     if (hit) {
-      // Injection overhead (~65 tokens) replaces a full failed-tool retry (~4,300 tokens)
+      // Fixed 180-token synthetic injection assumption replacing a hardcoded retry cost.
       treatmentTokens += 180;
     } else {
       treatmentFailures += 1;
@@ -90,7 +91,7 @@ const tokenSavingsPct = ((controlTokens - treatmentTokens) / controlTokens) * 10
 const sortedLat = [...latenciesMs].sort((a, b) => a - b);
 const p50Ms = sortedLat[Math.floor(sortedLat.length * 0.5)] ?? 0;
 
-console.log('=== End-to-End A/B Multi-Turn Simulation (30 sessions / 10 scenarios x 3 turns) ===');
+console.log('=== Synthetic Lexical Smoke Simulation (30 synthetic sessions / 10 scenarios x 3 turns; NO LLM/SQLite) ===');
 console.log(`Control   (Without Immune): ${controlFailures} tool failures · ${controlTokens.toLocaleString()} retry tokens`);
 console.log(`Treatment (With Immune):    ${treatmentFailures} tool failures · ${treatmentTokens.toLocaleString()} retry tokens`);
 console.log(`Total Failure Reduction:    -${failureReductionPct.toFixed(1)}% (Repeat Pitfall Reduction: -${repeatsOnlyReductionPct.toFixed(1)}%)`);

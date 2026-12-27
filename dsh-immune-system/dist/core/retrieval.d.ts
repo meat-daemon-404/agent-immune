@@ -22,7 +22,8 @@ export interface PreparedLexicalQuery {
 export declare function prepareLexicalQuery(query: string): PreparedLexicalQuery;
 /**
  * Direct lexical + concept-trigger affinity score in [0, 3+].
- * Rewards rules whose trigger_pattern actually shares meaningful ASCII tokens or
- * CJK bigrams with the (concept-expanded) query, neutralizing BM25 short-field bias.
+ * Rewards rules whose trigger_pattern actually shares meaningful ASCII tokens
+ * (on word boundaries so `go`/`ts`/`rs`/`id` never match `good`/`puts`/`first`/`valid`)
+ * or CJK bigrams with the (concept-expanded) query, neutralizing BM25 short-field bias.
  */
 export declare function lexicalTriggerAffinity(query: string | PreparedLexicalQuery, rule: Pick<Antibody, 'trigger_pattern' | 'symptom' | 'prescription'>): number;

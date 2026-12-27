@@ -43,6 +43,8 @@ export interface ReceiptSummary {
     }>;
     estimatedTokensSaved: number;
     chainValid: boolean;
+    chainScope: 'full' | 'recent_window';
+    verifiedCount: number;
     latestDigest: string;
 }
 /** Verify digest chain integrity over recent receipts and summarize ROI. */

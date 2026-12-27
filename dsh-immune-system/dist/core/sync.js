@@ -130,8 +130,10 @@ export function importLibrary(store, snapshot) {
             ...(typeof row.project_scope === 'string' && row.project_scope.trim()
                 ? { project_scope: row.project_scope.trim() }
                 : {}),
-            ...(typeof row.prescription_source === 'string'
-                ? { prescription_source: row.prescription_source }
+            ...(typeof row.prescription_source === 'string' && row.prescription_source.trim()
+                ? {
+                    prescription_source: row.prescription_source.trim() === 'human' ? 'import' : row.prescription_source.trim(),
+                }
                 : {}),
             ...(typeof row.origin === 'string' ? { origin: row.origin } : {}),
             ...(incoming.status === 'quarantined' ? { status: 'quarantined' } : {}),

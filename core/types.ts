@@ -166,7 +166,7 @@ export interface GuardEvent {
   id: number;
   session_id: string;
   tool_name: string;
-  decision: 'warn' | 'rewrite' | 'block';
+  decision: 'warn' | 'ask' | 'rewrite' | 'block';
   severity: 'low' | 'medium' | 'high' | 'critical';
   blast_radius: number;
   policy_ids: string[];

@@ -542,6 +542,7 @@ export function findMatches(
              JOIN antibodies_fts f ON a.id = f.rowid
             WHERE antibodies_fts MATCH ?
               AND a.status = 'active'
+              AND a.quality_grade != 'quarantined'
               AND ${scopeFilter}
             ORDER BY bm25(antibodies_fts)
             LIMIT ?`,
@@ -591,6 +592,7 @@ export function findMatches(
                  JOIN antibodies a ON a.id = b.rule_id
                 WHERE b.gram IN (${selPh})
                   AND a.status = 'active'
+                  AND a.quality_grade != 'quarantined'
                   AND ${scopeFilter}
                 GROUP BY a.id
                 ORDER BY bigram_score DESC, a.hit_count DESC, a.created_at DESC
@@ -623,6 +625,7 @@ export function findMatches(
         .prepare(
           `SELECT * FROM antibodies a
             WHERE a.status = 'active'
+              AND a.quality_grade != 'quarantined'
               AND ${scopeFilter}
               AND (${where})
             ORDER BY a.hit_count DESC, a.created_at DESC

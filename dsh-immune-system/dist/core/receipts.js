@@ -7,6 +7,20 @@
  */
 import { createHash } from 'node:crypto';
 function computeDigest(prevDigest, payload) {
+    // Canonical JSON array prevents delimiter collisions if sessionId/model contains `|`.
+    const raw = JSON.stringify([
+        prevDigest,
+        payload.ruleId,
+        payload.sessionId,
+        payload.model,
+        payload.projectScope,
+        payload.outcome,
+        payload.tokensEst,
+        payload.createdAt,
+    ]);
+    return createHash('sha256').update(raw).digest('hex').slice(0, 24);
+}
+function computeLegacyPipeDigest(prevDigest, payload) {
     const raw = [
         prevDigest,
         payload.ruleId,
@@ -160,7 +174,7 @@ export function summarizeReceipts(db, verifyLimit = 500) {
     }
     let chainValid = true;
     for (const row of rows) {
-        const expected = computeDigest(prev, {
+        const payload = {
             ruleId: row.rule_id,
             sessionId: row.session_id,
             model: row.model,
@@ -168,8 +182,10 @@ export function summarizeReceipts(db, verifyLimit = 500) {
             outcome: row.outcome,
             tokensEst: row.tokens_est,
             createdAt: row.created_at,
-        });
-        if (expected !== row.digest)
+        };
+        const expected = computeDigest(prev, payload);
+        const legacyExpected = computeLegacyPipeDigest(prev, payload);
+        if (expected !== row.digest && legacyExpected !== row.digest)
             chainValid = false;
         prev = row.digest;
     }
@@ -207,6 +223,8 @@ export function summarizeReceipts(db, verifyLimit = 500) {
         })),
         estimatedTokensSaved,
         chainValid,
+        chainScope: total <= cap ? 'full' : 'recent_window',
+        verifiedCount: rows.length,
         latestDigest: rows.at(-1)?.digest ?? 'genesis',
     };
 }

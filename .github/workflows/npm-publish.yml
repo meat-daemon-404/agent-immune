@@ -37,6 +37,8 @@ jobs:
         run: |
           npm ci
           npm run build
+          node scripts/check-versions.mjs
+          node scripts/verify-dist-integrity.mjs
           npm test
           npm publish --provenance --access public
         env:

@@ -1,6 +1,6 @@
 import type { DiagnosableRule } from './diagnose.js';
 export type GuardSeverity = 'low' | 'medium' | 'high' | 'critical';
-export type GuardDecision = 'allow' | 'warn' | 'rewrite' | 'block';
+export type GuardDecision = 'allow' | 'warn' | 'ask' | 'rewrite' | 'block';
 export type GuardHookHost = 'generic' | 'claude-code' | 'cursor' | 'antigravity' | 'gemini-cli';
 export interface GuardMatchedPolicy {
     readonly id: string;

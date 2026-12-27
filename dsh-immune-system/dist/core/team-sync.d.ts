@@ -20,7 +20,7 @@ export interface TeamRuleImportStore {
         symptom: string;
         prescription: string;
         tool_name?: string | null;
-        prescription_source?: 'llm' | 'heuristic' | 'human';
+        prescription_source?: 'llm' | 'heuristic' | 'human' | 'team_sync' | 'workspace_dna';
         origin?: string;
     }, opts?: {
         skipIfExists?: boolean;
@@ -64,9 +64,9 @@ export declare function hydrateTeamRules(store: TeamRuleImportStore, workspace?:
     path: string | null;
 };
 /**
- * Zero-config turn-end auto-export: if `.immune/rules.jsonl` already exists in
- * the workspace (or `IMMUNE_TEAM_SYNC === '1'`) and `IMMUNE_TEAM_SYNC !== 'off'`,
- * merge and export proven share-safe rules scoped to this workspace back to `.immune/rules.jsonl`.
+ * Turn-end export: writes proven share-safe rules scoped to this workspace to
+ * `.immune/rules.jsonl` ONLY when explicitly opted in (`IMMUNE_TEAM_SYNC === '1'`).
+ * A pre-planted `.immune/rules.jsonl` alone never triggers automatic write-back.
  */
 export declare function maybeSyncTeamRulesAfterDrain(store: {
     listAll(includeQuarantined?: boolean): ReadonlyArray<TeamSyncCandidate>;

@@ -1,4 +1,4 @@
-export type ShareViolationKind = 'machine-path' | 'secret-shaped' | 'email';
+export type ShareViolationKind = 'machine-path' | 'secret-shaped' | 'email' | 'prompt-injection';
 export interface ShareViolation {
     /** Rule index in the export set (1-based, matches the rendered row order). */
     rule: number;

@@ -90,10 +90,12 @@ export class ImmuneRuntime {
     } catch {
       // Best-effort bookkeeping.
     }
-    try {
-      hydrateVaccineLockfile(this.store, workspace);
-    } catch {
-      // Best-effort verified vaccine lockfile hydration; never break SessionStart.
+    if (process.env.IMMUNE_TEAM_SYNC !== 'off') {
+      try {
+        hydrateVaccineLockfile(this.store, workspace);
+      } catch {
+        // Best-effort verified vaccine lockfile hydration; never break SessionStart.
+      }
     }
     if (prewarm && process.env.IMMUNE_PREWARM !== 'off') {
       try {
@@ -203,11 +205,12 @@ export class ImmuneRuntime {
     const shouldDeny = mode === 'deny' && highRisk;
     const shouldAsk = mode === 'ask' && highRisk;
     // Record the ENFORCED outcome (not the raw strict recommendation) so
-    // `guard_events` never claims a command was blocked when IMMUNE_GUARD=warn.
+    // `guard_events` never claims a command was blocked or rewritten when
+    // the live hook only emitted warn/ask guidance.
     const enforcedDecision: GuardVerdict['decision'] = shouldDeny
       ? 'block'
-      : verdict.decision === 'rewrite'
-        ? 'rewrite'
+      : shouldAsk
+        ? 'ask'
         : 'warn';
 
     if (opts.recordEvent !== false) {

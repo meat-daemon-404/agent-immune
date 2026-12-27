@@ -1,6 +1,8 @@
-# Evaluation & Real-World Benchmarks (`dsh-immune-system@4.1.0`)
+# Evaluation & Real-World Benchmarks (Historical Snapshot: `dsh-immune-system@4.1.0`)
 
-All metrics below are directly measured on the `dsh-immune-system@4.1.0` codebase using built-in test suites and reproducible scripts under `scripts/`. None of the numbers are fabricated or extrapolated.
+> Note: This document records the **`4.1.0`** historical benchmark snapshot (`315` tests). For current `4.2.x` scale/hygiene/security results, see `docs/FIRST-PRINCIPLES-V42.md` and `CHANGELOG.md`.
+
+All metrics below were directly measured on the `dsh-immune-system@4.1.0` codebase using built-in test suites and reproducible scripts under `scripts/`. Note that `bench-ab-simulation.mjs` is a **synthetic lexical smoke simulation** (10 hardcoded scenarios, no LLM/SQLite).
 
 ---
 

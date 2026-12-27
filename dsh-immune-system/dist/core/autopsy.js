@@ -74,8 +74,8 @@ export function runPitfallAutopsy(rules, opts = {}) {
     }))
         .sort((a, b) => b.savedLoops - a.savedLoops);
     const narrative = savedLoops > 0
-        ? `Your agent has intercepted ${formatCompactNumber(savedLoops)} repeat pitfall encounters across ${active.length} active scar-tissue rules — rescuing ~${formatCompactNumber(tokensRescued)} retry tokens (~$${usdSaved.toFixed(2)} in frontier API burn and ~${minutesReclaimed} min of staring at terminal spinners).`
-        : `Your library currently holds ${active.length} active antibodies with 0 recorded intercepts yet. Run \`npx dsh-immune-system audit\` or \`npx dsh-immune-system seed\` to pre-immunize your workspace.`;
+        ? `Your agent logged ${formatCompactNumber(savedLoops)} rule exposure(s)/hit(s) across ${active.length} active scar-tissue rules — rough upper-bound scenario estimate: ~${formatCompactNumber(tokensRescued)} retry tokens (~$${usdSaved.toFixed(2)} illustrative API rate, ~${minutesReclaimed} min; NOT measured billing or causal proof).`
+        : `Your library currently holds ${active.length} active antibodies with 0 recorded exposures yet. Run \`npx dsh-immune-system audit\` or \`npx dsh-immune-system seed\` to pre-immunize your workspace.`;
     return {
         activeRules: active.length,
         savedLoops,

@@ -195,7 +195,7 @@ test('v2.4 hydrateTeamRules automatically imports .immune/rules.jsonl and respec
     assert.equal(onResult.path, file);
     assert.equal(inserted.length, 2);
     assert.equal(inserted[0].origin, 'team_sync');
-    assert.equal(inserted[0].prescription_source, 'human');
+    assert.equal(inserted[0].prescription_source, 'team_sync');
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -234,10 +234,12 @@ test('v2.4 maybeSyncTeamRulesAfterDrain auto-exports proven share-safe rules whe
     assert.equal(synced.exported, 1);
     assert.equal(existsSync(join(dir, '.immune', 'rules.jsonl')), true);
 
-    const syncedAgain = maybeSyncTeamRulesAfterDrain(mockStore, dir, {});
+    const syncedAgain = maybeSyncTeamRulesAfterDrain(mockStore, dir, { IMMUNE_TEAM_SYNC: '1' });
     assert.ok(syncedAgain);
     assert.equal(syncedAgain.exported, 1);
 
+    // Pre-existing .immune/rules.jsonl alone never triggers auto write-back.
+    assert.equal(maybeSyncTeamRulesAfterDrain(mockStore, dir, {}), null);
     assert.equal(maybeSyncTeamRulesAfterDrain(mockStore, dir, { IMMUNE_TEAM_SYNC: 'off' }), null);
   } finally {
     rmSync(dir, { recursive: true, force: true });

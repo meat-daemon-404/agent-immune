@@ -485,7 +485,7 @@ export function renderClientScript(
       var tr = el('tr');
       tr.appendChild(cell('#', 'id', function (td) { td.textContent = String(item.id); }));
       tr.appendChild(cell('Decision', '', function (td) {
-        var cls = item.decision === 'block' ? 'quarantined' : item.decision === 'rewrite' ? 'retired' : 'active';
+        var cls = item.decision === 'block' ? 'quarantined' : (item.decision === 'rewrite' || item.decision === 'ask') ? 'retired' : 'active';
         td.appendChild(el('span', 'pill ' + cls, String(item.decision).toUpperCase() + ' ' + item.blast_radius));
       }));
       tr.appendChild(cell('Policies', 'trigger', function (td) {

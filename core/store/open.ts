@@ -1,5 +1,5 @@
 import { DatabaseSync } from 'node:sqlite';
-import { mkdirSync } from 'node:fs';
+import { chmodSync, mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { SCHEMA_STATEMENTS, SCHEMA_VERSION } from './schema.js';
 import { HYGIENE_POLICY_VERSION, repairLibraryHygiene } from '../hygiene.js';
@@ -77,11 +77,26 @@ function ensureV42AdditiveMaintenance(db: DatabaseSync): void {
  * `PRAGMA table_info` setup checks so short-lived hooks stay sub-millisecond.
  */
 export function openDatabase(dbPath: string): DatabaseSync {
-  if (dbPath !== ':memory:') mkdirSync(dirname(dbPath), { recursive: true });
+  if (dbPath !== ':memory:') {
+    const dir = dirname(dbPath);
+    mkdirSync(dir, { recursive: true, mode: 0o700 });
+    try {
+      chmodSync(dir, 0o700);
+    } catch {
+      // Best-effort POSIX hardening (no-op on Windows / restricted FS).
+    }
+  }
   const db = new DatabaseSync(dbPath);
 
   if (dbPath !== ':memory:') {
     db.prepare('PRAGMA journal_mode = WAL').get();
+    for (const target of [dbPath, `${dbPath}-wal`, `${dbPath}-shm`]) {
+      try {
+        chmodSync(target, 0o600);
+      } catch {
+        // Best-effort POSIX hardening (WAL/SHM may not exist yet).
+      }
+    }
   }
   db.prepare('PRAGMA busy_timeout = 5000').get();
 

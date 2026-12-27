@@ -315,7 +315,6 @@ export function ingestDiskCorpus(store, opts = {}) {
             if (!dryRun) {
                 const id = store.insertShared(rule, {
                     generic: rule.project_scope === '*',
-                    humanHint: true,
                 });
                 if (id !== null)
                     rulesInserted += 1;
@@ -341,7 +340,7 @@ export function ingestDiskCorpus(store, opts = {}) {
             kind: repo.kind,
             stacks: repo.stacks,
             rules: picked.length,
-            path: repo.rootPath,
+            path: abstractMachinePaths(repo.rootPath),
         });
     }
     return {

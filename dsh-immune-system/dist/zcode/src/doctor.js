@@ -245,11 +245,14 @@ function receiptChainRow(store) {
         return { name: 'receipt chain', ok: true, detail: '0 receipts recorded yet' };
     }
     const held = summary.byOutcome.held ?? 0;
+    const scopeNote = summary.chainScope === 'recent_window'
+        ? `SHA-256 recent ${summary.verifiedCount}-receipt window verified`
+        : 'SHA-256 chain verified';
     return {
         name: 'receipt chain',
         ok: summary.chainValid,
         detail: summary.chainValid
-            ? `${summary.total} receipt(s) (${held} held) · SHA-256 chain verified`
+            ? `${summary.total} receipt(s) (${held} held) · ${scopeNote}`
             : `${summary.total} receipt(s) · SHA-256 chain BROKEN (possible ledger tampering)`,
     };
 }

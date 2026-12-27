@@ -2,6 +2,21 @@
 
 All notable changes to **agent-immune** (`dsh-immune-system`) are documented in this file.
 
+## [4.2.2] - 2026-12-27
+
+### Security & Trust Boundaries (Swarm + Dual `agent-cast` Audit Hardening)
+- **Provenance & admission hardening**: stopped stamping `'human'` on `.immune/rules.jsonl` (`team_sync`), `.immune/vaccine.lock.json` (`workspace_dna`/`team_sync`), MCP `immune_learn` (`mcp`), `importLibrary()` (`import`), and `disk-ingest` scraped rules (removed `humanHint: true`). Curated `installSeedPack()` now stamps `'seed'` so built-in `dsh-ecosystem` rules are no longer falsely quarantined.
+- **Quarantine defense-in-depth**: filtered `a.quality_grade != 'quarantined'` across all three `findMatches()` paths (FTS5, `cjk_bigrams`, LIKE fallback) and MCP `immune://library/active` resource while preserving `listAntibodies(false)` / `exportableAntibodies()` visibility for `rewriteEchoes`, `hostRewriteCandidates`, and `422` share-gate enforcement.
+- **Team-sync & vaccine verification**: `hydrateTeamRules()` now refuses files with Git conflict markers and requires explicit matching `canonicalRuleHash(prescription)`. `maybeSyncTeamRulesAfterDrain()` now requires explicit `IMMUNE_TEAM_SYNC=1` (pre-planted `.immune/rules.jsonl` no longer triggers automatic write-back). `hydrateVaccineLockfile()` respects `IMMUNE_TEAM_SYNC=off`.
+- **Share gate & global library**: extended `shareSanityCheck()` to catch `/private/`, `/var/{folders,tmp,lib,log}/`, `/etc/`, `/opt/`, `~/`, and prompt-injection override phrases; `GlobalStore.insert()` now enforces `shareSanityCheck()` and rejects `quality_grade='quarantined'`.
+- **DSH UI route, redaction & POSIX perms**: `dsh/src/ui-route.ts` now enforces loopback `Host` + `isSameOrigin()` across all API routes (incl. `GET /export`); `audit/report.ts` redacts `topFailures`; `disk-ingest.ts` abstracts `projects[].path`; `openDatabase()` applies best-effort POSIX `0700`/`0600` modes on DB dir/files.
+
+### Guard Accuracy, Honesty & Retrieval
+- **Pre-Flight Guard (`core/guard.ts`, `core/runtime.ts`)**: split provider-shaped secret keys (critical/96 `block`) from generic secret assignments (medium/58 `warn`), eliminating false blocks on `TOKEN_LABEL = "Settings"`, `TOKEN="12345678"`, and `PASSWORD="changeme"`. Added O(1) head+tail scan windows closing `8 KiB` / `64 KiB` prefix-padding bypasses with `truncated-scan` warnings. Added `'ask'` to `GuardDecision` / `guard_events` so live hooks record actual `'warn'`/`'ask'`/`'block'` outcomes instead of phantom `'rewrite'`.
+- **Word-boundary retrieval & rubric fix**: fixed ASCII substring false hits (`go`/`ts`/`rs`/`id` vs `good`/`puts`/`first`/`valid`) in `lexicalTriggerAffinity()` and exempted loopback/wildcard addresses (`127.0.0.1`, `0.0.0.0`) from the hardcoded-IP quarantine check in `core/rubric.ts`.
+- **Honest metrics & ledger**: canonicalized new `delivery_receipts` digests with JSON arrays (retaining legacy pipe verification for existing chains), added `chainScope` (`full` vs `recent_window`) surfaced in `doctor`, clarified `autopsy` figures as illustrative scenario estimates, relabeled `bench-ab-simulation.mjs` as a synthetic lexical smoke simulation, and cleaned up `removeSeedPack()` (`model_hits` + `cjk_bigrams`).
+- **CI & docs**: added `check-versions.mjs` and `verify-dist-integrity.mjs` to `npm-publish.yml`; updated `docs/EVALUATION.md`, `docs/ARCHITECTURE-V2.md`, and `docs/FIRST-PRINCIPLES-V42.md` for version/count accuracy.
+
 ## [4.2.1] - 2026-12-27
 
 ### Changed
