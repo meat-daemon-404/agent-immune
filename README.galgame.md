@@ -1,7 +1,7 @@
 # 我在 GitHub 急诊科靠生吞报错成神
 
 > **这是 [meat-daemon-404/agent-immune](https://github.com/meat-daemon-404/agent-immune) 的独立 GalGame 编年史版 README 与可游玩部署仓库。**
-> 上游仓库原版技术 README 完整保留未改动（参考副本见 [docs/README.original-agent-immune.md](docs/README.original-agent-immune.md)）。
+> 上游仓库原版技术 README 完整保留未改动（见 [README.md](README.md) 与 [README.zh-CN.md](README.zh-CN.md)）。
 
 [![Play Online](https://img.shields.io/badge/在线开玩-GitHub%20Pages-7C3AED?style=flat-square)](https://meat-daemon-404.github.io/agent-immune/)
 [![Engine: WebGAL 4.6.2](https://img.shields.io/badge/引擎-WebGAL%204.6.2-22D3EE?style=flat-square)](https://github.com/OpenWebGAL/WebGAL)
